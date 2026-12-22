@@ -15,7 +15,11 @@ import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
 import { type SavedLoanProfile } from "../types/loan";
-import { formatGroupedNumberInput, formatPlainNumberInput } from "../utils/numberInput";
+import {
+  formatGroupedNumberInput,
+  formatPlainNumberInput,
+  parseNumberInput,
+} from "../utils/numberInput";
 import { ScreenHeader } from "./ScreenHeader";
 
 const useStyles = () => {
@@ -25,7 +29,7 @@ const useStyles = () => {
 
 /** The number in a field's text; an empty or unfinished one counts as zero. */
 export const fieldNumber = (text: string): number => {
-  const value = Number(text.replace(/,/g, ""));
+  const value = parseNumberInput(text);
   return Number.isFinite(value) ? Math.max(0, value) : 0;
 };
 

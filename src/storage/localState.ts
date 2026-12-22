@@ -18,9 +18,8 @@ import {
   type ReminderStatus,
 } from "../types/reminder";
 import {
-  FALLBACK_LANGUAGE,
   isSupportedLanguage,
-  type LanguageCode,
+  type LanguageSetting,
 } from "../i18n/languages";
 import { isDateFormatSetting } from "../types/dateFormat";
 import {
@@ -87,8 +86,8 @@ export const takeUnreadableStoredData = (): StoredDataKind[] => {
 const isThemeMode = (value: unknown): value is ThemeMode =>
   value === "auto" || value === "light" || value === "dark";
 
-const normalizeLanguage = (value: unknown): LanguageCode =>
-  isSupportedLanguage(value) ? value : FALLBACK_LANGUAGE;
+const normalizeLanguage = (value: unknown): LanguageSetting =>
+  isSupportedLanguage(value) ? value : "auto";
 
 /**
  * `null` means "not chosen", which leaves the device region to decide, so an
@@ -375,7 +374,7 @@ export const normalizeAppSettings = (
     themeMode: isThemeMode(parsed.themeMode)
       ? parsed.themeMode
       : DEFAULT_APP_SETTINGS.themeMode,
-    language: normalizeLanguage(parsed.language),
+    appLanguage: normalizeLanguage(parsed.appLanguage),
     dateFormat: isDateFormatSetting(parsed.dateFormat)
       ? parsed.dateFormat
       : DEFAULT_APP_SETTINGS.dateFormat,

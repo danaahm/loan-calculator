@@ -24,6 +24,7 @@ import {
   formatGroupedNumberInput,
   formatGroupedNumberValue,
   formatPlainNumberInput,
+  parseNumberInput,
 } from "../utils/numberInput";
 import {
   formatCurrency,
@@ -98,7 +99,7 @@ export const ReminderDetailScreen = ({
     left.effectiveDate.localeCompare(right.effectiveDate)
   );
   const progress = payoffProgress(reminder);
-  const parsedNewRate = Number(rateInput.replace(/,/g, ""));
+  const parsedNewRate = parseNumberInput(rateInput);
   const calculatedRepayment = useMemo(
     () =>
       rateInput.trim() !== "" && Number.isFinite(parsedNewRate) && parsedNewRate >= 0
@@ -112,7 +113,7 @@ export const ReminderDetailScreen = ({
   );
 
   const submitExtra = () => {
-    const amount = Number(extraInput.replace(/,/g, ""));
+    const amount = parseNumberInput(extraInput);
     if (!Number.isFinite(amount) || amount <= 0) {
       Alert.alert(t("detail.amountRequired"), t("detail.amountRequiredBody"));
       return;
@@ -122,8 +123,8 @@ export const ReminderDetailScreen = ({
   };
 
   const submitBalanceCorrection = () => {
-    const text = balanceInput.replace(/,/g, "").trim();
-    const balance = Number(text);
+    const text = balanceInput.trim();
+    const balance = parseNumberInput(text);
     // Zero is allowed: it is how the user says the lender shows the loan paid off.
     if (text === "" || !Number.isFinite(balance) || balance < 0) {
       Alert.alert(t("detail.balanceRequired"), t("detail.balanceRequiredBody"));
@@ -134,13 +135,13 @@ export const ReminderDetailScreen = ({
   };
 
   const submitRateChange = () => {
-    const rate = Number(rateInput.replace(/,/g, ""));
+    const rate = parseNumberInput(rateInput);
     if (!Number.isFinite(rate) || rate < 0) {
       Alert.alert(t("detail.rateRequired"), t("detail.rateRequiredBody"));
       return;
     }
-    const repaymentText = rateRepaymentInput.replace(/,/g, "").trim();
-    const repayment = repaymentText === "" ? null : Number(repaymentText);
+    const repaymentText = rateRepaymentInput.trim();
+    const repayment = repaymentText === "" ? null : parseNumberInput(repaymentText);
     if (repayment !== null && (!Number.isFinite(repayment) || repayment <= 0)) {
       Alert.alert(t("detail.amountRequired"), t("detail.amountRequiredBody"));
       return;

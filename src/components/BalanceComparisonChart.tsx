@@ -54,6 +54,7 @@ import { CardHeader } from "./CardHeader";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { useLocale } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
+import { formatDecimal } from "../utils/numberStyle";
 import { type ThemeColors } from "../theme/tokens";
 
 const MIN_CHART_ZOOM = 1;
@@ -326,7 +327,7 @@ export const BalanceComparisonChart = ({
 
   const formatMoney = useCallback(
     (value: number): string => {
-      return `${currencySymbol}${Math.round(value).toLocaleString(language)}`;
+      return `${currencySymbol}${formatDecimal(value, 0)}`;
     },
     [currencySymbol]
   );
@@ -592,9 +593,7 @@ export const BalanceComparisonChart = ({
                 <View style={styles.savingsCard}>
                   <Text style={styles.savingsCardLabel}>{interestLabel}</Text>
                   <FitOneLineText
-                    value={`${currencySymbol}${Math.abs(
-                      Math.round(interestDelta)
-                    ).toLocaleString(language)}`}
+                    value={`${currencySymbol}${formatDecimal(Math.abs(interestDelta), 0)}`}
                     style={styles.savingsCardValue}
                   />
                 </View>

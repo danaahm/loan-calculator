@@ -22,6 +22,7 @@ import {
   formatNumberForInput,
   formatNumberForInputOrBlank,
   formatPlainNumberInput,
+  parseNumberInput,
 } from "../utils/numberInput";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
@@ -58,7 +59,7 @@ interface LoanFormProps {
 }
 
 const parsePositiveNumber = (value: string): number => {
-  const parsed = Number(value.replace(/,/g, ""));
+  const parsed = parseNumberInput(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
   }
@@ -80,7 +81,7 @@ const clampWholeNumberInput = (value: string, max?: number): string => {
 };
 
 const parsePositiveInt = (value: string): number => {
-  const parsed = Number(value.replace(/,/g, ""));
+  const parsed = parseNumberInput(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
   }

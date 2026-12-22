@@ -1,3 +1,4 @@
+import { localizeNumbers } from "../utils/numberStyle";
 import en from "./locales/en.json";
 import {
   FALLBACK_LANGUAGE,
@@ -86,7 +87,7 @@ export const t = (key: string, values?: TranslateValues): string => {
   for (const candidate of keys) {
     const hit = lookup(active, candidate) ?? lookup(fallback, candidate);
     if (hit !== null) {
-      return interpolate(hit, values);
+      return interpolate(localizeNumbers(hit), values);
     }
   }
 

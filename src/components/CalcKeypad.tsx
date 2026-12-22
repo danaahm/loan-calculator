@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { groupCalcText, type CalcKey } from "../utils/basicCalc";
+import { getNumberStyle } from "../utils/numberStyle";
 
 const KEYPAD: { key: CalcKey; label: string }[][] = [
   [
@@ -93,6 +94,7 @@ export const CalcKeypad = ({ onKey, style }: CalcKeypadProps) => {
         <View key={row.map((item) => item.key).join("-")} style={styles.keyRow}>
           {row.map((item) => {
             const palette = keyColors(keyKind(item.key));
+            const label = item.key === "." ? getNumberStyle().decimal : item.label;
             return (
               <Pressable
                 key={item.key}
@@ -102,12 +104,12 @@ export const CalcKeypad = ({ onKey, style }: CalcKeypadProps) => {
                   { backgroundColor: palette.backgroundColor, opacity: pressed ? 0.72 : 1 },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={item.key === "⌫" ? t("basicCalc.backspace") : item.label}
+                accessibilityLabel={item.key === "⌫" ? t("basicCalc.backspace") : label}
               >
                 {item.key === "⌫" ? (
                   <Ionicons name="backspace-outline" size={26} color={palette.color} />
                 ) : (
-                  <Text style={[styles.keyLabel, { color: palette.color }]}>{item.label}</Text>
+                  <Text style={[styles.keyLabel, { color: palette.color }]}>{label}</Text>
                 )}
               </Pressable>
             );

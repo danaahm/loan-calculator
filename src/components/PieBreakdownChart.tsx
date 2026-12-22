@@ -11,6 +11,8 @@ import { matchFont } from "@shopify/react-native-skia";
 import { Pie, PolarChart } from "victory-native";
 
 import { useTranslation } from "../i18n/LocaleProvider";
+import { t } from "../i18n/translate";
+import { formatDecimal } from "../utils/numberStyle";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
 import { formatDurationLabel, getCurrencySymbol } from "../utils/format";
@@ -64,16 +66,16 @@ const sliceLabelFont = matchFont({
 
 const formatPercent = (value: number, total: number): string => {
   if (!(total > 0) || !(value > 0)) {
-    return "0%";
+    return t("format.percent", { value: 0 });
   }
   const percent = (value / total) * 100;
   if (percent < 0.1) {
-    return "<0.1%";
+    return `<${t("format.percent", { value: formatDecimal(0.1, 1) })}`;
   }
   if (percent < 10) {
-    return `${percent.toFixed(1)}%`;
+    return t("format.percent", { value: formatDecimal(percent, 1) });
   }
-  return `${Math.round(percent)}%`;
+  return t("format.percent", { value: Math.round(percent) });
 };
 
 export const PieBreakdownChart = ({
@@ -90,10 +92,7 @@ export const PieBreakdownChart = ({
   const currencySymbol = getCurrencySymbol(currencyCode);
   const formatCurrencyTwoDecimals = (value: number): string => {
     const safe = Number.isFinite(value) ? value : 0;
-    const absFormatted = Math.abs(safe).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+    const absFormatted = formatDecimal(Math.abs(safe), 2);
     return safe < 0
       ? `-${currencySymbol}${absFormatted}`
       : `${currencySymbol}${absFormatted}`;

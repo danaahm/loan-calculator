@@ -15,6 +15,13 @@ import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
 import { ModalPage } from "./ModalPage";
 
+/** Lets "Espana" find "España": accents are slow to type on a phone. */
+const searchable = (text: string): string =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
 interface CountryPickerProps {
   /** Country codes on offer; each is named by `country.<code>`. */
   codes: string[];
@@ -31,10 +38,10 @@ export const CountryPicker = ({ codes, value, onChange }: CountryPickerProps) =>
   const [search, setSearch] = useState("");
 
   const label = t("tools.borrow.country");
-  const query = search.trim().toLowerCase();
+  const query = searchable(search.trim());
   const listed = codes
     .map((code) => ({ code, name: t(`country.${code}`) }))
-    .filter((country) => country.name.toLowerCase().includes(query))
+    .filter((country) => searchable(country.name).includes(query))
     // "Another country" stays last, after every real one.
     .sort(
       (left, right) =>

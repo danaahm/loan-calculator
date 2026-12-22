@@ -64,6 +64,7 @@ import {
   takeUnreadableStoredData,
 } from "./src/storage/localState";
 import { LocaleProvider, useLocale } from "./src/i18n/LocaleProvider";
+import { setActiveLanguage } from "./src/i18n/translate";
 import {
   DueThresholdsProvider,
   useDueThresholds,
@@ -124,7 +125,7 @@ import {
   setReminderStatus,
   undoLastPayment,
 } from "./src/utils/reminderMath";
-import { detectCurrencyCode } from "./src/utils/locale";
+import { detectCurrencyCode, resolveLanguage } from "./src/utils/locale";
 import {
   dismissDeliveredReminderNotifications,
   getOsPermissionStatus,
@@ -193,7 +194,7 @@ export default function App() {
 
 function AppContent() {
   const { colors, isDark } = useTheme();
-  const { t, defaultCurrencyCode, dateFormat } = useLocale();
+  const { t, language, defaultCurrencyCode, dateFormat } = useLocale();
   const { thresholds: dueThresholds } = useDueThresholds();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [screen, setScreen] = useState<AppScreen>("home");
@@ -445,6 +446,18 @@ function AppContent() {
       return refilled;
     });
 
+  // Alerts are written when they are scheduled, so the ones already waiting
+  // would still arrive in the old language or date format.
+  const alertStyle = `${language} ${dateFormat}`;
+  const scheduledAlertStyleRef = useRef(alertStyle);
+  useEffect(() => {
+    if (loadingState || scheduledAlertStyleRef.current === alertStyle) {
+      return;
+    }
+    scheduledAlertStyleRef.current = alertStyle;
+    refillAndPersist(() => remindersRef.current).catch(() => {});
+  }, [alertStyle, loadingState]);
+
   const runCatchUp = async () => {
     let summaries: ReturnType<typeof catchUpReminders>["summaries"] = [];
     await refillAndPersist(() => {
@@ -512,8 +525,9 @@ function AppContent() {
     reminderSettingsRef.current = loadedSettings;
     const osStatus = await getOsPermissionStatus();
     setOsPermissionStatus(osStatus);
-    // LocaleProvider applies this too, but on its own read; the notifications
-    // scheduled just below must not race it and go out in the device format.
+    // LocaleProvider applies these too, but on its own read; the notifications
+    // scheduled just below must not race it and go out in the phone's own.
+    setActiveLanguage(resolveLanguage(loadedSettings.appLanguage));
     setActiveDateFormat(loadedSettings.dateFormat);
     // Queued like any other refill: a settings reload just before this one can
     // start a refill from the reminders being replaced, and this must land

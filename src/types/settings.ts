@@ -1,4 +1,4 @@
-import { FALLBACK_LANGUAGE, type LanguageCode } from "../i18n/languages";
+import { type LanguageSetting } from "../i18n/languages";
 import { type DateFormatSetting } from "./dateFormat";
 import { DEFAULT_DUE_THRESHOLDS } from "../utils/dueTone";
 
@@ -6,7 +6,11 @@ export type ThemeMode = "auto" | "light" | "dark";
 
 export interface AppSettings {
   themeMode: ThemeMode;
-  language: LanguageCode;
+  /**
+   * Named apart from the `language` stored before 2.0. That was always "en",
+   * the only language there was, so it never recorded a choice.
+   */
+  appLanguage: LanguageSetting;
   dateFormat: DateFormatSetting;
   /**
    * Currency a brand-new loan or reminder starts with. Existing ones keep the
@@ -28,7 +32,7 @@ export interface AppSettings {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   themeMode: "auto",
-  language: FALLBACK_LANGUAGE,
+  appLanguage: "auto",
   dateFormat: "auto",
   defaultCurrencyCode: null,
   reminderNotificationsEnabled: false,

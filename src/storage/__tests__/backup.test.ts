@@ -28,7 +28,7 @@ const validFile = (overrides: Record<string, unknown> = {}): string =>
       ],
       settings: {
         themeMode: "dark",
-        language: "en",
+        appLanguage: "en",
         dateFormat: "dmy-dot",
         defaultCurrencyCode: "AUD",
         reminderNotificationsEnabled: true,
@@ -329,7 +329,9 @@ describe("parseBackup", () => {
           reminders: [reminder({ id: "keep" })],
           settings: {
             themeMode: "neon",
-            language: "elvish",
+            // Always "en" before 2.0, so not a choice worth restoring.
+            language: "en",
+            appLanguage: "elvish",
             defaultCurrencyCode: "not a code",
             defaultNotifyHour: 99,
             liveRepaymentCollapsed: "yes",
@@ -344,7 +346,7 @@ describe("parseBackup", () => {
       }
       const settings = parsed.backup.data.settings;
       expect(settings.themeMode).toBe("auto");
-      expect(settings.language).toBe("en");
+      expect(settings.appLanguage).toBe("auto");
       expect(settings.defaultCurrencyCode).toBeNull();
       expect(settings.defaultNotifyHour).toBe(23);
       expect(settings.liveRepaymentCollapsed).toBe(false);
@@ -456,7 +458,7 @@ describe("serializeBackup", () => {
         profiles: [],
         settings: {
           themeMode: "auto",
-          language: "en",
+          appLanguage: "auto",
           dateFormat: "auto",
           defaultCurrencyCode: null,
           reminderNotificationsEnabled: false,

@@ -13,7 +13,7 @@ import {
   type CalcState,
 } from "../utils/basicCalc";
 import { formatCurrency } from "../utils/format";
-import { formatNumberForInput } from "../utils/numberInput";
+import { toPlainNumberText } from "../utils/numberInput";
 import { BottomSheet } from "./BottomSheet";
 import { CalcKeypad, showCalcText } from "./CalcKeypad";
 
@@ -28,7 +28,7 @@ interface AmountCalculatorProps {
 
 const startFrom = (amount: number): CalcState =>
   amount > 0
-    ? recallCalcValue(createInitialCalcState(), formatNumberForInput(amount, 2))
+    ? recallCalcValue(createInitialCalcState(), toPlainNumberText(amount, 2))
     : createInitialCalcState();
 
 /**

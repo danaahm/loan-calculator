@@ -17,7 +17,7 @@ import { type LendingRule } from "./incomeBorrowing";
  * the home), Sweden and Czechia (no limit on income in force), and Mexico (no
  * official or bank source found).
  */
-export const LENDING_RULES_CHECKED = "December 2026";
+export const LENDING_RULES_CHECKED = "2026-12-22";
 
 /** Where no card rule was found. An assumption, and shown to the user as one. */
 const ASSUMED_CARD = { percent: 5, of: "balance", assumed: true } as const;

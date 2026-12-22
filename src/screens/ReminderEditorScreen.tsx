@@ -42,6 +42,8 @@ import {
   formatGroupedNumberValueOrBlank,
   formatNumberForInput,
   formatNumberForInputOrBlank,
+  formatPlainNumberInput,
+  parseNumberInput,
 } from "../utils/numberInput";
 import { buildSavedProfileCardSummary } from "../utils/profileSummary";
 import {
@@ -61,7 +63,7 @@ interface ReminderEditorScreenProps {
 }
 
 const parseAmount = (value: string): number => {
-  const parsed = Number(value.replace(/,/g, ""));
+  const parsed = parseNumberInput(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
   }
@@ -557,7 +559,7 @@ export const ReminderEditorScreen = ({
       currencyCode: currencyCode.trim().toUpperCase() || "AUD",
       originalAmount: parseAmount(originalAmount),
       remainingBalance: remaining,
-      annualInterestRatePercent: Number(interestRate),
+      annualInterestRatePercent: parseNumberInput(interestRate),
       repaymentAmount: parseAmount(repaymentAmount),
       repaymentFrequency,
       monthlyAnchor: repaymentFrequency === "monthly" ? monthlyAnchor : "onDate",
@@ -604,7 +606,7 @@ export const ReminderEditorScreen = ({
     const original = parseAmount(originalAmount);
     const remaining = parseAmount(remainingBalance);
     const repayment = parseAmount(repaymentAmount);
-    const rate = Number(interestRate);
+    const rate = parseNumberInput(interestRate);
     const nextIso = nextPaymentIso;
 
     if (!trimmedName) {
@@ -735,7 +737,7 @@ export const ReminderEditorScreen = ({
           keyboardType="decimal-pad"
           style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.borderStrong }]}
           value={interestRate}
-          onChangeText={setInterestRate}
+          onChangeText={(value) => setInterestRate(formatPlainNumberInput(value))}
           placeholder={t("editor.ratePlaceholder")}
           placeholderTextColor={colors.textMuted}
         />

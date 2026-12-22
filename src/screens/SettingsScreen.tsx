@@ -23,7 +23,7 @@ import {
   type OsPermissionStatus,
 } from "../notifications/reminderNotifications";
 import { useLocale } from "../i18n/LocaleProvider";
-import { SUPPORTED_LANGUAGES } from "../i18n/languages";
+import { SUPPORTED_LANGUAGES, type LanguageSetting } from "../i18n/languages";
 import { useDueThresholds } from "../settings/DueThresholdsProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { DATE_FORMATS, type DateFormatSetting } from "../types/dateFormat";
@@ -60,6 +60,12 @@ const APPEARANCE_ICONS: Record<ThemeMode, keyof typeof Ionicons.glyphMap> = {
 
 const NOTIFY_HOURS = [7, 8, 9, 10, 12, 18, 21];
 
+
+/** Following the phone comes first; it has no name of its own to show. */
+const LANGUAGE_CHOICES: { code: LanguageSetting; endonym?: string }[] = [
+  { code: "auto" },
+  ...SUPPORTED_LANGUAGES,
+];
 
 /**
  * Rendered through `Intl` rather than hand-built so a 24-hour language shows
@@ -106,6 +112,7 @@ export const SettingsScreen = ({
   const {
     t,
     language,
+    languageSetting,
     setLanguage,
     defaultCurrencyCode,
     setDefaultCurrencyCode,
@@ -279,8 +286,8 @@ export const SettingsScreen = ({
             {t("settings.languageHint")}
           </Text>
 
-          {SUPPORTED_LANGUAGES.map((option) => {
-            const selected = language === option.code;
+          {LANGUAGE_CHOICES.map((option) => {
+            const selected = languageSetting === option.code;
             return (
               <Pressable
                 key={option.code}
@@ -302,7 +309,7 @@ export const SettingsScreen = ({
                       { color: selected ? colors.accentTextDeep : colors.text },
                     ]}
                   >
-                    {option.endonym}
+                    {option.endonym ?? t("settings.languageAuto")}
                   </Text>
                 </View>
                 <View

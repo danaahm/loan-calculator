@@ -1,5 +1,6 @@
 import { t } from "../i18n/translate";
 import { type RepaymentFrequency } from "../types/loan";
+import { formatDecimal } from "./numberStyle";
 import {
   formatCurrency as formatWithLibrary,
   getSupportedCurrencies,
@@ -92,11 +93,8 @@ export const formatCurrencyWhole = (value: number, currencyCode: string): string
   }
 };
 
-export const formatPercent =(value: number): string => {
-  return t("format.percent", {
-    value: (Number.isFinite(value) ? value : 0).toFixed(2),
-  });
-};
+export const formatPercent = (value: number): string =>
+  t("format.percent", { value: formatDecimal(value, 2) });
 
 export const formatFrequencyLabel = (frequency: RepaymentFrequency): string => {
   return t(`frequency.${frequency}`);

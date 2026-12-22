@@ -1,5 +1,8 @@
 export type LanguageCode = "en";
 
+/** What the user picked; "auto" follows the phone's own language. */
+export type LanguageSetting = LanguageCode | "auto";
+
 export interface LanguageOption {
   code: LanguageCode;
   /** Name of the language in English, for reference in code and docs. */

@@ -1,4 +1,6 @@
 import { t } from "../i18n/translate";
+import { styleNumberText } from "./numberStyle";
+
 export type Operator = "+" | "-" | "×" | "÷";
 
 export type CalcKey =
@@ -84,19 +86,14 @@ export const formatCalcNumber = (value: number): string => {
 };
 
 /**
- * Groups thousands in every number of a calculator text, for display only:
+ * Writes every number of a calculator text as the phone does, for display only:
  * state and stored history keep the raw digits. Exponent forms are left as
  * they are, and a trailing "." or "0" the user is still typing is kept.
  */
 export const groupCalcText = (text: string): string =>
-  text.replace(/\d+(?:\.\d*)?(?:e[+-]?\d+)?/g, (number) => {
-    if (number.includes("e")) {
-      return number;
-    }
-    const [integer, decimals] = number.split(".");
-    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    return decimals === undefined ? grouped : `${grouped}.${decimals}`;
-  });
+  text.replace(/\d+(?:\.\d*)?(?:e[+-]?\d+)?/g, (number) =>
+    number.includes("e") ? number : styleNumberText(number)
+  );
 
 /** The chain typed so far, for the line above the display. */
 export const chainText = (state: CalcState): string =>

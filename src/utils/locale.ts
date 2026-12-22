@@ -4,6 +4,7 @@ import {
   FALLBACK_LANGUAGE,
   isSupportedLanguage,
   type LanguageCode,
+  type LanguageSetting,
 } from "../i18n/languages";
 import { type DateFormatCode } from "../types/dateFormat";
 import { getAvailableCurrencies } from "./format";
@@ -173,3 +174,6 @@ export const detectLanguageCode = (): LanguageCode => {
     return FALLBACK_LANGUAGE;
   }
 };
+
+export const resolveLanguage = (setting: LanguageSetting): LanguageCode =>
+  setting === "auto" ? detectLanguageCode() : setting;

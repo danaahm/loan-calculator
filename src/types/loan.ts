@@ -191,7 +191,7 @@ export const LOAN_CATEGORIES: LoanCategory[] = [
 export interface SavedLoanProfile {
   id: string;
   name: string;
-  /** Absent until the user picks one, and on loans saved before 1.11. */
+  /** Absent until the user picks one, and on loans saved before 2.0. */
   category?: LoanCategory;
   input: LoanInput;
   createdAt: string;

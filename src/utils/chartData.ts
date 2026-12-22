@@ -1,5 +1,6 @@
 import { t } from "../i18n/translate";
 import { type LoanCalculationResult } from "../types/loan";
+import { formatDecimal } from "./numberStyle";
 
 export type BalanceChartPoint = {
   year: number;
@@ -134,7 +135,7 @@ export const formatChartTimeLabel = (
   if (Number.isInteger(rounded)) {
     return `${rounded}`;
   }
-  return rounded.toFixed(1);
+  return formatDecimal(rounded, 1);
 };
 
 export const formatChartTimeDetail = (
@@ -158,5 +159,5 @@ export const formatChartTimeDetail = (
   }
   // A fractional year never reads as singular, so this has its own key rather
   // than routing a non-integer through plural selection.
-  return t("duration.yearsDecimal", { value: year.toFixed(1) });
+  return t("duration.yearsDecimal", { value: formatDecimal(year, 1) });
 };

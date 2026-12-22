@@ -111,7 +111,7 @@ export const keepDraft = (
 
 /**
  * Drafts as they were stored, checked against the saved loans. Versions before
- * 1.11 had one slot holding whichever loan was last on the form, so a stored
+ * 2.0 had one slot holding whichever loan was last on the form, so a stored
  * loan identical to a saved one is that saved loan and not a draft.
  */
 export const restoreDrafts = (

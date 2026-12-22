@@ -3,6 +3,7 @@ import {
   type DateFormatCode,
   type DateFormatSetting,
 } from "../types/dateFormat";
+import { getActiveLanguage } from "../i18n/translate";
 import { detectDateFormat } from "./locale";
 
 const ENGLISH_SHORT_MONTHS = [
@@ -38,6 +39,18 @@ const shortMonth = (date: Date, language: string): string => {
     return new Intl.DateTimeFormat(language, { month: "short" }).format(date);
   } catch {
     return ENGLISH_SHORT_MONTHS[date.getMonth()];
+  }
+};
+
+/** Such as "December 2026", for a date where the day does not matter. */
+export const formatMonthYear = (isoDate: string): string => {
+  const [year, month] = isoDate.split("-").map(Number);
+  const date = new Date(year, month - 1, 1);
+  const language = getActiveLanguage();
+  try {
+    return new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(date);
+  } catch {
+    return `${shortMonth(date, language)} ${year}`;
   }
 };
 

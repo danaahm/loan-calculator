@@ -37,7 +37,7 @@ export interface BackupPayload {
   /** The new loan being worked out, if there is one. */
   input: Partial<LoanInput> | null;
   /**
-   * Unsaved changes to saved loans, by profile id. Files written before 1.11
+   * Unsaved changes to saved loans, by profile id. Files written before 2.0
    * have none, and older apps ignore them, so the schema version is unchanged.
    */
   profileEdits: Record<string, Partial<LoanInput>>;

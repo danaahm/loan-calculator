@@ -747,6 +747,7 @@
     },
     "language": "Language",
     "languageHint": "Choose the language for the app",
+    "languageAuto": "Same as my phone",
     "defaultCurrency": "Default currency",
     "defaultCurrencyHint": "Used for new loans and reminders. Each one can still use its own currency.",
     "selectDefaultCurrency": "Select default currency",

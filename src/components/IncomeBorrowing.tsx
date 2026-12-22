@@ -5,6 +5,7 @@ import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
 import { type LoanInput } from "../types/loan";
+import { formatMonthYear } from "../utils/dateFormat";
 import {
   formatCurrencyWhole,
   formatPercent,
@@ -26,6 +27,10 @@ import {
 import { emptyInput } from "../utils/loanDrafts";
 import { type LoansOverview } from "../utils/loanOverview";
 import { detectRegionCode } from "../utils/locale";
+import {
+  formatGroupedNumberValueOrBlank,
+  formatNumberForInput,
+} from "../utils/numberInput";
 import { CountryPicker } from "./CountryPicker";
 import {
   ToolButton,
@@ -74,14 +79,14 @@ export const IncomeBorrowing = ({
   const [cards, setCards] = useState("");
   const [rate, setRate] = useState("6");
   const [years, setYears] = useState("30");
-  const [addedPoints, setAddedPoints] = useState(String(rule.addedPoints));
-  const [cardPercent, setCardPercent] = useState(String(rule.card.percent));
+  const [addedPoints, setAddedPoints] = useState(formatNumberForInput(rule.addedPoints));
+  const [cardPercent, setCardPercent] = useState(formatNumberForInput(rule.card.percent));
 
   const chooseCountry = (code: string) => {
     const next = lendingRuleFor(code);
     setCountry(code);
-    setAddedPoints(String(next.addedPoints));
-    setCardPercent(String(next.card.percent));
+    setAddedPoints(formatNumberForInput(next.addedPoints));
+    setCardPercent(formatNumberForInput(next.card.percent));
   };
 
   const input = {
@@ -135,7 +140,7 @@ export const IncomeBorrowing = ({
         return t("tools.borrow.limit.leftOver");
       case "incomeMultiple":
         return t(`tools.borrow.limit.${rule.incomeMultiple!.counts}`, {
-          times: rule.incomeMultiple!.times,
+          times: formatNumberForInput(rule.incomeMultiple!.times),
           basis: basis(rule.incomeMultiple!.of),
         });
       default: {
@@ -233,8 +238,8 @@ export const IncomeBorrowing = ({
             style={styles.link}
             accessibilityRole="button"
             onPress={() => {
-              setLoanRepayments(Math.round(tracked.monthlyRepayments).toLocaleString("en-US"));
-              setLoansOwing(Math.round(tracked.remaining).toLocaleString("en-US"));
+              setLoanRepayments(formatGroupedNumberValueOrBlank(tracked.monthlyRepayments, 0));
+              setLoansOwing(formatGroupedNumberValueOrBlank(tracked.remaining, 0));
             }}
           >
             {t("tools.borrow.useTracked", { amount: money(tracked.monthlyRepayments) })}
@@ -348,7 +353,7 @@ export const IncomeBorrowing = ({
           <Text style={styles.hint}>
             {t(rule.typical ? "tools.borrow.sourceTypical" : "tools.borrow.source", {
               source: rule.source,
-              date: LENDING_RULES_CHECKED,
+              date: formatMonthYear(LENDING_RULES_CHECKED),
             })}
           </Text>
         ) : null}
