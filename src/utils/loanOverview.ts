@@ -91,6 +91,21 @@ export const buildLoansOverview = (
     .sort((left, right) => right.loanCount - left.loanCount);
 };
 
+/**
+ * The active reminder that follows a saved loan, if it has one. Where there are
+ * several, one that sends alerts comes first.
+ */
+export const reminderForProfile = (
+  reminders: LoanReminder[],
+  profileId: string
+): LoanReminder | null => {
+  const linked = reminders.filter(
+    (reminder) =>
+      reminder.status === "active" && reminder.linkedProfileId === profileId
+  );
+  return linked.find((reminder) => reminder.notificationsEnabled) ?? linked[0] ?? null;
+};
+
 /** The next repayment of each tracked loan, soonest first: one row per loan. */
 export const buildNextRepayments = (reminders: LoanReminder[]): UpcomingRepayment[] =>
   reminders

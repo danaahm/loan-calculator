@@ -54,6 +54,8 @@ import {
 import { normalizeCustomDates } from "../utils/reminderSchedule";
 
 interface ReminderEditorScreenProps {
+  /** Not saved yet, though a saved loan may already have filled it in. */
+  isNew: boolean;
   initialReminder: LoanReminder;
   savedProfiles: SavedLoanProfile[];
   notificationsSupported: boolean;
@@ -297,6 +299,7 @@ const LinkedProfilePicker = ({
 };
 
 export const ReminderEditorScreen = ({
+  isNew,
   initialReminder,
   savedProfiles,
   notificationsSupported,
@@ -428,7 +431,6 @@ export const ReminderEditorScreen = ({
     .filter((change) => change.repaymentAmount != null)
     .sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate))
     .pop();
-  const isNew = !initialReminder.name && initialReminder.payments.length === 0;
 
   const applyProfile = (profile: SavedLoanProfile) => {
     const draft = draftFromSavedProfile(profile, {

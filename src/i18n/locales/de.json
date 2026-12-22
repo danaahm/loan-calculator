@@ -514,7 +514,10 @@
     "saveTitle": "Kreditprofil speichern",
     "saveProfile": "Profil speichern",
     "saveAsNew": "Als neu speichern",
-    "remind": "Erinnern"
+    "remind": "Erinnern",
+    "openReminder": "Erinnerung öffnen",
+    "reminderAlertsOn": "Erinnerung, Mitteilungen an",
+    "reminderAlertsOff": "Erinnerung, Mitteilungen aus"
   },
   "profileTag": {
     "repayments": "Raten: {frequency}",

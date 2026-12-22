@@ -104,7 +104,11 @@ import {
   formatLoanLengthLabel,
   formatPercent,
 } from "./src/utils/format";
-import { buildLoansOverview, buildNextRepayments } from "./src/utils/loanOverview";
+import {
+  buildLoansOverview,
+  buildNextRepayments,
+  reminderForProfile,
+} from "./src/utils/loanOverview";
 import { planCurrencies, planDebts } from "./src/utils/payoffPlan";
 import { buildSavedProfileCardSummary } from "./src/utils/profileSummary";
 import { getAppBuildInfo } from "./src/utils/appInfo";
@@ -269,6 +273,11 @@ function AppContent() {
   const hasUnsavedWork = selectedProfile
     ? draftHash !== loanHash(selectedProfile.input)
     : !isBlankLoan(draftInput);
+  // Alerts reach the phone only if the app and the phone both allow them.
+  const alertsAvailable =
+    reminderNotificationsSupported &&
+    reminderSettings.reminderNotificationsEnabled &&
+    osPermissionStatus === "granted";
   // A form that cannot be worked out is not saved: it would store a loan
   // different from the one on screen.
   const canSaveLoan = hasUnsavedWork && draftCalculable;
@@ -903,7 +912,11 @@ function AppContent() {
       Alert.alert(t("profiles.updated"), t("profiles.updatedBody"), [
         { text: t("common.ok") },
         {
-          text: t("profiles.createReminder"),
+          text: t(
+            reminderForProfile(remindersRef.current, selectedProfileId)
+              ? "profiles.openReminder"
+              : "profiles.createReminder"
+          ),
           onPress: () => {
             const profile = updated.find((item) => item.id === selectedProfileId);
             if (profile) {
@@ -1021,7 +1034,16 @@ function AppContent() {
     setScreen("reminder-edit");
   };
 
+  /**
+   * Opens the loan's reminder, or starts one. Never a second for the same loan:
+   * Home would count its repayments twice.
+   */
   const openReminderFromProfile = (profile: SavedLoanProfile) => {
+    const existing = reminderForProfile(remindersRef.current, profile.id);
+    if (existing) {
+      openReminderDetail(existing, "saved");
+      return;
+    }
     openReminderEditor(draftFromSavedProfile(profile), "saved");
   };
 
@@ -1627,11 +1649,7 @@ function AppContent() {
               profiles={savedProfiles}
               showArchived={showArchivedReminders}
               onSelectArchived={setShowArchivedReminders}
-              notificationsAvailable={
-                reminderNotificationsSupported &&
-                reminderSettings.reminderNotificationsEnabled &&
-                osPermissionStatus === "granted"
-              }
+              notificationsAvailable={alertsAvailable}
               onBack={() => setScreen(remindersReturnRef.current)}
               onAdd={() =>
                 openReminderEditor(
@@ -1654,6 +1672,7 @@ function AppContent() {
         {screen === "reminder-edit" && editingReminder ? (
           <SwipeBackView onBack={() => setScreen(editorBackRef.current)}>
             <ReminderEditorScreen
+              isNew={!reminders.some((item) => item.id === editingReminder.id)}
               initialReminder={editingReminder}
               savedProfiles={savedProfiles}
               notificationsSupported={reminderNotificationsSupported}
@@ -1818,6 +1837,8 @@ function AppContent() {
                 const selectedIndex = compareSelection.indexOf(item.id);
                 const selected = selectedIndex >= 0;
                 const summary = buildSavedProfileCardSummary(item);
+                const reminder = reminderForProfile(reminders, item.id);
+                const alertsOn = alertsAvailable && !!reminder?.notificationsEnabled;
                 return (
                 <Pressable
                   style={[
@@ -1854,6 +1875,23 @@ function AppContent() {
                       <View style={styles.editedBadge}>
                         <Text style={styles.editedBadgeText}>{t("drafts.editedBadge")}</Text>
                       </View>
+                    ) : null}
+                    {reminder && !compareSelectMode ? (
+                      <Pressable
+                        style={[styles.reminderBell, alertsOn && styles.reminderBellOn]}
+                        onPress={() => openReminderDetail(reminder, "saved")}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(
+                          alertsOn ? "profiles.reminderAlertsOn" : "profiles.reminderAlertsOff"
+                        )}
+                      >
+                        <Ionicons
+                          name={alertsOn ? "notifications" : "notifications-off-outline"}
+                          size={17}
+                          color={alertsOn ? colors.accentTextStrong : colors.textMuted}
+                        />
+                      </Pressable>
                     ) : null}
                   </View>
                   {summary.tags.length > 0 ? (
@@ -1900,14 +1938,17 @@ function AppContent() {
                       <Text style={styles.secondaryButtonSmallText}>{t("common.edit")}</Text>
                     </Pressable>
 
-                    <Pressable
-                      style={styles.secondaryButtonSmall}
-                      onPress={() => {
-                        openReminderFromProfile(item);
-                      }}
-                    >
-                      <Text style={styles.secondaryButtonSmallText}>{t("profiles.remind")}</Text>
-                    </Pressable>
+                    {/* A loan with a reminder has the bell above instead. */}
+                    {reminder ? null : (
+                      <Pressable
+                        style={styles.secondaryButtonSmall}
+                        onPress={() => {
+                          openReminderFromProfile(item);
+                        }}
+                      >
+                        <Text style={styles.secondaryButtonSmallText}>{t("profiles.remind")}</Text>
+                      </Pressable>
+                    )}
                     <Pressable
                       style={styles.deleteButtonSmall}
                       onPress={() => {
@@ -2522,6 +2563,17 @@ const createStyles = (colors: ThemeColors) =>
     savedCardHeading: {
       flex: 1,
       minWidth: 0,
+    },
+    reminderBell: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.segmentTrack,
+    },
+    reminderBellOn: {
+      backgroundColor: colors.primarySoft,
     },
     savedCardBadge: {
       color: colors.accentTextDeep,

@@ -514,7 +514,10 @@
     "saveTitle": "Enregistrer le prêt",
     "saveProfile": "Enregistrer",
     "saveAsNew": "Créer une copie",
-    "remind": "Rappel"
+    "remind": "Rappel",
+    "openReminder": "Voir le rappel",
+    "reminderAlertsOn": "Rappel, alertes activées",
+    "reminderAlertsOff": "Rappel, alertes désactivées"
   },
   "profileTag": {
     "repayments": "Échéance · {frequency}",

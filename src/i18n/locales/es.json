@@ -514,7 +514,10 @@
     "saveTitle": "Guardar préstamo",
     "saveProfile": "Guardar cambios",
     "saveAsNew": "Guardar como nuevo",
-    "remind": "Avisarme"
+    "remind": "Avisarme",
+    "openReminder": "Ver recordatorio",
+    "reminderAlertsOn": "Recordatorio, avisos activados",
+    "reminderAlertsOff": "Recordatorio, avisos desactivados"
   },
   "profileTag": {
     "repayments": "Cuota: {frequency}",

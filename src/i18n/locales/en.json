@@ -514,7 +514,10 @@
     "saveTitle": "Save Loan Profile",
     "saveProfile": "Save Profile",
     "saveAsNew": "Save As New",
-    "remind": "Remind"
+    "remind": "Remind",
+    "openReminder": "Open reminder",
+    "reminderAlertsOn": "Reminder, alerts on",
+    "reminderAlertsOff": "Reminder, alerts off"
   },
   "profileTag": {
     "repayments": "{frequency} repayments",

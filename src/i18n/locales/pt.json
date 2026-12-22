@@ -514,7 +514,10 @@
     "saveTitle": "Salvar empréstimo",
     "saveProfile": "Salvar",
     "saveAsNew": "Salvar como novo",
-    "remind": "Lembrar"
+    "remind": "Lembrar",
+    "openReminder": "Ver lembrete",
+    "reminderAlertsOn": "Lembrete, avisos ativados",
+    "reminderAlertsOff": "Lembrete, avisos desativados"
   },
   "profileTag": {
     "repayments": "Parcelas: {frequency}",
