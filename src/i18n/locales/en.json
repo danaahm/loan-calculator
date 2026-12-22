@@ -35,16 +35,23 @@
     "notSaved": "not saved",
     "savedState": "Saved"
   },
-  "leaveLoan": {
-    "newTitle": "Start a new loan?",
-    "switchTitle": "Open another loan?",
-    "savedBody": "This clears the form. \"{name}\" stays in your saved loans.",
-    "editedBody": "Your changes to \"{name}\" aren't saved and will be lost.",
-    "unsavedBody": "This loan isn't saved yet. It will be cleared from the form.",
+  "drafts": {
+    "newHint": "Not saved yet. It stays here until you save or discard it.",
+    "editedHint": "Unsaved changes. They stay here if you open another loan.",
     "discard": "Discard",
+    "discardNewTitle": "Discard this loan?",
+    "discardNewBody": "It isn't saved, so it will be gone for good.",
+    "discardEditsTitle": "Discard your changes?",
+    "discardEditsBody": "\"{name}\" goes back to the version you saved.",
+    "startTitle": "Start a new loan?",
+    "startBody": "You already have an unsaved loan of {amount}. Starting another one replaces it.",
+    "startBodyNoAmount": "You already have an unsaved loan. Starting another one replaces it.",
+    "replace": "Replace it",
+    "resume": "Keep working on it",
     "saveFirst": "Save first",
-    "startNew": "New loan",
-    "open": "Open"
+    "unsavedLoan": "Unsaved loan",
+    "notFinished": "Not finished yet",
+    "editedBadge": "Edited"
   },
   "results": {
     "placeholder": "Your charts and repayment table appear here as soon as the amount borrowed and the loan length are filled in.",
@@ -77,7 +84,8 @@
       "profiles": "saved loans",
       "settings": "settings",
       "basicHistory": "calculator history",
-      "reminders": "reminders"
+      "reminders": "reminders",
+      "profileEdits": "unsaved changes to loans"
     }
   },
   "catchUp": {

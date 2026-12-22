@@ -438,6 +438,7 @@ describe("serializeBackup", () => {
       exportedAt: "2026-09-19T03:00:00.000Z",
       data: {
         input: null,
+        profileEdits: {},
         profiles: [],
         settings: {
           themeMode: "auto",

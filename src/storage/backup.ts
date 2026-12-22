@@ -2,6 +2,7 @@ import { type BasicCalcHistoryEntry } from "../types/basicCalculator";
 import { type LoanInput, type SavedLoanProfile } from "../types/loan";
 import { type LoanReminder } from "../types/reminder";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "../types/settings";
+import { reviveDraft } from "../utils/loanDrafts";
 import { normalizeInput } from "../utils/loanMath";
 import {
   MAX_BASIC_CALC_HISTORY,
@@ -10,6 +11,7 @@ import {
   loadBasicCalcHistory,
   loadLoanInput,
   loadLoanReminders,
+  loadProfileEdits,
   loadSavedLoanProfiles,
   normalizeAppSettings,
   normalizeReminder,
@@ -17,6 +19,7 @@ import {
   saveBasicCalcHistory,
   saveLoanInput,
   saveLoanReminders,
+  saveProfileEdits,
   saveSavedLoanProfiles,
 } from "./localState";
 
@@ -31,7 +34,13 @@ export const BACKUP_SCHEMA_VERSION = 1;
 export const BACKUP_FORMAT = "slc-backup";
 
 export interface BackupPayload {
+  /** The new loan being worked out, if there is one. */
   input: Partial<LoanInput> | null;
+  /**
+   * Unsaved changes to saved loans, by profile id. Files written before 1.11
+   * have none, and older apps ignore them, so the schema version is unchanged.
+   */
+  profileEdits: Record<string, Partial<LoanInput>>;
   profiles: SavedLoanProfile[];
   settings: AppSettings;
   reminders: LoanReminder[];
@@ -175,9 +184,19 @@ export const parseBackup = (raw: string): ParsedBackup => {
         .slice(0, MAX_BASIC_CALC_HISTORY)
     : [];
 
+  const storedEdits = isRecord(data.profileEdits) ? data.profileEdits : {};
+  const profileEdits: BackupPayload["profileEdits"] = {};
+  for (const { id } of profiles) {
+    const edited = storedEdits[id];
+    if (isRecord(edited)) {
+      profileEdits[id] = reviveDraft(edited as Partial<LoanInput>);
+    }
+  }
+
   const payload: BackupPayload = {
+    profileEdits,
     input: isRecord(data.input)
-      ? normalizeInput(data.input as Partial<LoanInput>)
+      ? reviveDraft(data.input as Partial<LoanInput>)
       : null,
     profiles,
     settings: isRecord(data.settings)
@@ -216,9 +235,10 @@ export const backupFileName = (isoDay: string): string =>
   `slc-backup-${isoDay}.json`;
 
 export const buildBackup = async (appVersion: string): Promise<BackupFile> => {
-  const [input, profiles, settings, reminders, basicHistory] =
+  const [input, profileEdits, profiles, settings, reminders, basicHistory] =
     await Promise.all([
       loadLoanInput(),
+      loadProfileEdits(),
       loadSavedLoanProfiles(),
       loadAppSettings(),
       loadLoanReminders(),
@@ -230,7 +250,7 @@ export const buildBackup = async (appVersion: string): Promise<BackupFile> => {
     schemaVersion: BACKUP_SCHEMA_VERSION,
     appVersion,
     exportedAt: new Date().toISOString(),
-    data: { input, profiles, settings, reminders, basicHistory },
+    data: { input, profileEdits, profiles, settings, reminders, basicHistory },
   };
 };
 
@@ -261,7 +281,8 @@ export const countStoredData = async (): Promise<BackupCounts> => {
  * restored reminders instead.
  */
 export const restoreBackup = async (backup: BackupFile): Promise<void> => {
-  const { input, profiles, settings, reminders, basicHistory } = backup.data;
+  const { input, profileEdits, profiles, settings, reminders, basicHistory } =
+    backup.data;
 
   await Promise.all([
     saveSavedLoanProfiles(profiles),
@@ -273,6 +294,11 @@ export const restoreBackup = async (backup: BackupFile): Promise<void> => {
     // A backup taken with no calculation in progress has to clear the one on
     // this device too, or the restore would leave a loan behind that the file
     // never described.
-    input ? saveLoanInput(normalizeInput(input)) : clearLoanInput(),
+    input ? saveLoanInput(reviveDraft(input)) : clearLoanInput(),
+    saveProfileEdits(
+      Object.fromEntries(
+        Object.entries(profileEdits).map(([id, edited]) => [id, reviveDraft(edited)])
+      )
+    ),
   ]);
 };

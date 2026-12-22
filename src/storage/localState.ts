@@ -36,6 +36,7 @@ const SAVED_PROFILES_KEY = "loan-calculator-saved-profiles-v1";
 const SETTINGS_KEY = "loan-calculator-settings-v1";
 const BASIC_HISTORY_KEY = "loan-calculator-basic-history-v1";
 const REMINDERS_KEY = "loan-calculator-reminders-v1";
+const PROFILE_EDITS_KEY = "loan-calculator-profile-edits-v1";
 const MAX_BASIC_HISTORY = 50;
 
 /** What the user is told could not be read, named in words they would use. */
@@ -44,7 +45,8 @@ export type StoredDataKind =
   | "profiles"
   | "settings"
   | "basicHistory"
-  | "reminders";
+  | "reminders"
+  | "profileEdits";
 
 const KIND_BY_KEY: Record<string, StoredDataKind> = {
   [STORAGE_KEY]: "input",
@@ -52,6 +54,7 @@ const KIND_BY_KEY: Record<string, StoredDataKind> = {
   [SETTINGS_KEY]: "settings",
   [BASIC_HISTORY_KEY]: "basicHistory",
   [REMINDERS_KEY]: "reminders",
+  [PROFILE_EDITS_KEY]: "profileEdits",
 };
 
 const unreadableKey = (key: string): string => `${key}-unreadable`;
@@ -429,6 +432,38 @@ export const loadLoanReminders = async (): Promise<LoanReminder[]> => {
 
 export const MAX_BASIC_CALC_HISTORY = MAX_BASIC_HISTORY;
 
+/** Unsaved changes to saved loans, by profile id. */
+export const saveProfileEdits = async (
+  edits: Record<string, LoanInput>
+): Promise<void> => {
+  await AsyncStorage.setItem(PROFILE_EDITS_KEY, JSON.stringify(edits));
+};
+
+export const loadProfileEdits = async (): Promise<
+  Record<string, Partial<LoanInput>>
+> => {
+  const raw = await AsyncStorage.getItem(PROFILE_EDITS_KEY);
+  if (!raw) {
+    return {};
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    await setAsideUnreadable(PROFILE_EDITS_KEY, raw);
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(parsed).filter(
+      ([, value]) => value && typeof value === "object" && !Array.isArray(value)
+    )
+  ) as Record<string, Partial<LoanInput>>;
+};
+
 /** Drops the calculation in progress without touching saved loans. */
 export const clearLoanInput = async (): Promise<void> => {
   await AsyncStorage.removeItem(STORAGE_KEY);
@@ -444,6 +479,7 @@ export const OWNED_STORAGE_KEYS = [
   SETTINGS_KEY,
   BASIC_HISTORY_KEY,
   REMINDERS_KEY,
+  PROFILE_EDITS_KEY,
 ] as const;
 
 /** Where each owned key's unreadable copy would be, if one was ever set aside. */

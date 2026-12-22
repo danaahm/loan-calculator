@@ -37,13 +37,16 @@ import { ReminderEditorScreen } from "./src/screens/ReminderEditorScreen";
 import { RemindersScreen } from "./src/screens/RemindersScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import {
+  clearLoanInput,
   loadAppSettings,
   loadLoanInput,
   loadLoanReminders,
+  loadProfileEdits,
   loadSavedLoanProfiles,
   patchAppSettings,
   saveLoanInput,
   saveLoanReminders,
+  saveProfileEdits,
   saveSavedLoanProfiles,
   takeUnreadableStoredData,
 } from "./src/storage/localState";
@@ -64,6 +67,17 @@ import {
 import { type LoanReminder } from "./src/types/reminder";
 import { type DateFormatSetting } from "./src/types/dateFormat";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "./src/types/settings";
+import {
+  NO_DRAFTS,
+  clearDraft,
+  emptyInput,
+  isBlankLoan,
+  keepDraft,
+  loanHash,
+  restoreDrafts,
+  uniqueLoanName,
+  type LoanDrafts,
+} from "./src/utils/loanDrafts";
 import {
   calculateLoan,
   normalizeInput,
@@ -137,63 +151,6 @@ const NAV_TABS: {
   },
 ];
 
-const DEFAULT_INPUT: LoanInput = {
-  currencyCode: "AUD",
-  amountBorrowed: 500000,
-  annualInterestRatePercent: 6.2,
-  rateChanges: {
-    enabled: false,
-    changes: [],
-  },
-  interestOnly: {
-    enabled: false,
-    lengthValue: 5,
-    lengthUnit: "years",
-  },
-  repaymentFrequency: "monthly",
-  loanLengthYears: 30,
-  loanTermMode: "length",
-  loanStartDate: null,
-  loanEndDate: null,
-  accountFeeEnabled: false,
-  accountFee: 8,
-  accountFeeFrequency: "monthly",
-  extraRepayment: {
-    enabled: false,
-    amount: 200,
-    frequency: "monthly",
-    startAfterValue: 12,
-    startAfterUnit: "months",
-  },
-  lumpSum: {
-    enabled: false,
-    amount: 0,
-  },
-  offsetSavings: {
-    enabled: false,
-    amount: 0,
-    contribution: {
-      enabled: false,
-      amount: 200,
-      frequency: "monthly",
-    },
-  },
-};
-
-/**
- * A brand-new loan starts blank in the mandatory fields. Optional sections keep
- * their prefill so they are not empty the moment a user switches one on.
- * Deliberately NOT run through normalizeInput, which would clamp the zeroed
- * loan length up to one month.
- */
-const emptyInput = (currencyCode: string): LoanInput => ({
-  ...DEFAULT_INPUT,
-  currencyCode,
-  amountBorrowed: 0,
-  annualInterestRatePercent: 0,
-  loanLengthYears: 0,
-});
-
 const REPAYMENT_PERIODS_PER_YEAR: Record<RepaymentFrequency, number> = {
   yearly: 1,
   quarterly: 4,
@@ -225,15 +182,21 @@ function AppContent() {
   const previousScreenRef = useRef<Exclude<AppScreen, "settings">>("home");
   // The loan the results below the form were worked out from. It follows the
   // form on its own, a moment after typing stops.
-  const [input, setInput] = useState<LoanInput>(DEFAULT_INPUT);
+  const [input, setInput] = useState<LoanInput>(() => emptyInput("AUD"));
   // What the form was last filled from: a loaded loan, a saved one, or a blank
   // one. Kept apart from `input` because the form refills every field when this
   // changes, and that must never happen while someone is typing.
-  const [formSeed, setFormSeed] = useState<LoanInput>(DEFAULT_INPUT);
+  const [formSeed, setFormSeed] = useState<LoanInput>(input);
   // The form as it stands right now, published on every parsed change.
-  const [draftInput, setDraftInput] = useState<LoanInput>(DEFAULT_INPUT);
+  const [draftInput, setDraftInput] = useState<LoanInput>(input);
+  // Everything typed but not saved, one slot per loan. The loan on the form is
+  // copied into its slot as it changes, so leaving it never loses anything.
+  const [drafts, setDrafts] = useState<LoanDrafts>(NO_DRAFTS);
+  const draftsRef = useRef(drafts);
   const [result, setResult] = useState<LoanCalculationResult | null>(null);
   const [savedProfiles, setSavedProfiles] = useState<SavedLoanProfile[]>([]);
+  const savedProfilesRef = useRef(savedProfiles);
+  savedProfilesRef.current = savedProfiles;
   const [reminders, setReminders] = useState<LoanReminder[]>([]);
   const [reminderSettings, setReminderSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [osPermissionStatus, setOsPermissionStatus] =
@@ -252,7 +215,6 @@ function AppContent() {
   const [renameProfileId, setRenameProfileId] = useState<string | null>(null);
   const [renameProfileName, setRenameProfileName] = useState("");
   const [lastCalculatedHash, setLastCalculatedHash] = useState("");
-  const [lastSavedHash, setLastSavedHash] = useState("");
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarText, setSnackbarText] = useState("");
   const [loadingState, setLoadingState] = useState(true);
@@ -270,17 +232,19 @@ function AppContent() {
   const notifiedDateFormatRef = useRef<DateFormatSetting | null>(null);
   const insets = useSafeAreaInsets();
 
-  const inputHash = JSON.stringify(input);
   const draftValidation = validateLoanInput(draftInput);
-  const draftHash = JSON.stringify(normalizeInput(draftInput));
+  const draftHash = loanHash(draftInput);
   const draftCalculable = draftValidation.ready && !draftValidation.error;
   // While the form is half-filled or invalid the last results stay on screen,
   // dimmed, rather than vanishing and making the page jump.
   const resultsStale = result !== null && !draftCalculable;
-  // Work that clearing the form would lose: edits to a saved loan, or a new
-  // loan the user has started (including one restored from the last session).
-  const hasUnsavedWork =
-    draftHash !== lastSavedHash || (selectedProfileId === null && result !== null);
+  const selectedProfile =
+    savedProfiles.find((item) => item.id === selectedProfileId) ?? null;
+  // Edits to a saved loan, or a new loan the user has started (including one
+  // restored from the last session).
+  const hasUnsavedWork = selectedProfile
+    ? draftHash !== loanHash(selectedProfile.input)
+    : !isBlankLoan(draftInput);
   // A form that cannot be worked out is not saved: it would store a loan
   // different from the one on screen.
   const canSaveLoan = hasUnsavedWork && draftCalculable;
@@ -471,32 +435,36 @@ function AppContent() {
     setSelectedProfileId(null);
     setCompareSelection([]);
     setCompareSelectMode(false);
+    // Takes the old loan off the form at once, so it cannot be copied into the
+    // drafts while the data replacing it is still being read.
+    setLoanFormMode("chooser");
 
-    const [savedInput, loadedProfiles, loadedReminders, loadedSettings] =
+    const [
+      savedInput,
+      savedEdits,
+      loadedProfiles,
+      loadedReminders,
+      loadedSettings,
+    ] =
       await Promise.all([
         loadLoanInput(),
+        loadProfileEdits(),
         loadSavedLoanProfiles(),
         loadLoanReminders(),
         loadAppSettings(),
       ]);
-    const initial = normalizeInput(
-      savedInput ?? {
-        ...DEFAULT_INPUT,
-        currencyCode: loadedSettings.defaultCurrencyCode ?? detectCurrencyCode(),
-      }
-    );
-    // A persisted input means work in progress: skip straight past the chooser.
-    setLoanFormMode(savedInput ? "form" : "chooser");
-    const initialHash = JSON.stringify(initial);
-    setInput(initial);
-    setFormSeed(initial);
-    setDraftInput(initial);
-    // Defaults are not a calculation the user made, and showing one on the
-    // dashboard after "Delete everything" reads as data that survived it.
-    setResult(savedInput ? calculateLoan(initial) : null);
-    setLastCalculatedHash(initialHash);
-    setLastSavedHash(initialHash);
+    const restored = restoreDrafts(savedInput, savedEdits, loadedProfiles);
+    draftsRef.current = restored;
+    setDrafts(restored);
+    savedProfilesRef.current = loadedProfiles;
     setSavedProfiles(loadedProfiles);
+    showOnForm(
+      null,
+      restored.newLoan ??
+        emptyInput(loadedSettings.defaultCurrencyCode ?? detectCurrencyCode())
+    );
+    // A draft means work in progress: skip straight past the chooser.
+    setLoanFormMode(restored.newLoan ? "form" : "chooser");
     setReminderSettings(loadedSettings);
     reminderSettingsRef.current = loadedSettings;
     const osStatus = await getOsPermissionStatus();
@@ -543,13 +511,8 @@ function AppContent() {
 
   useEffect(() => {
     hydrateFromStorage().catch(() => {
-      setInput(DEFAULT_INPUT);
-      setFormSeed(DEFAULT_INPUT);
-      setDraftInput(DEFAULT_INPUT);
-      setResult(calculateLoan(DEFAULT_INPUT));
-      const defaultHash = JSON.stringify(DEFAULT_INPUT);
-      setLastCalculatedHash(defaultHash);
-      setLastSavedHash(defaultHash);
+      showOnForm(null, emptyInput(detectCurrencyCode()));
+      setLoanFormMode("chooser");
       setLoadingState(false);
     });
   }, []);
@@ -586,8 +549,7 @@ function AppContent() {
       const normalized = normalizeInput(draft);
       setInput(normalized);
       setResult(calculateLoan(normalized));
-      setLastCalculatedHash(JSON.stringify(normalized));
-      saveLoanInput(normalized).catch(() => {});
+      setLastCalculatedHash(loanHash(normalized));
     };
     const timer = setTimeout(commit, AUTO_CALCULATE_DELAY_MS);
     flushCalculationRef.current = () => {
@@ -600,6 +562,27 @@ function AppContent() {
     };
     // Keyed on the hash: a new draft object holding the same loan is no change.
   }, [draftHash, draftCalculable, lastCalculatedHash, loadingState]);
+
+  // Copies the form into its draft slot once typing pauses. Unlike the results,
+  // this does not wait for a complete loan: a half-typed one is worth keeping.
+  const keepFormDraftRef = useRef<() => void>(() => {});
+  keepFormDraftRef.current = () => {
+    if (!loadingState && loanFormMode === "form") {
+      applyDrafts(keepDraft(draftsRef.current, selectedProfile, draftInput));
+    }
+  };
+  useEffect(() => {
+    const timer = setTimeout(() => keepFormDraftRef.current(), AUTO_CALCULATE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [draftHash, loadingState, loanFormMode, selectedProfileId]);
+
+  // The form is taken down when another screen opens and refills from the seed
+  // when it comes back, so the seed has to be what was on it when it left.
+  useEffect(() => {
+    if (screen !== "calculator") {
+      setFormSeed(draftInput);
+    }
+  }, [screen]);
 
   // "See full breakdown" scrolls to the results. They may not exist yet when
   // the link is tapped mid-delay, so the scroll waits for their first layout.
@@ -652,6 +635,9 @@ function AppContent() {
           .then(setOsPermissionStatus)
           .catch(() => {});
         runCatchUp().catch(() => {});
+      } else {
+        // The system may end the app without another word once it is hidden.
+        keepFormDraftRef.current();
       }
     });
     return () => sub.remove();
@@ -662,38 +648,67 @@ function AppContent() {
     await saveSavedLoanProfiles(profiles);
   };
 
-  const openProfile = (profile: SavedLoanProfile) => {
-    const normalized = normalizeInput(profile.input);
-    const hash = JSON.stringify(normalized);
-    setInput(normalized);
-    setFormSeed(normalized);
-    setDraftInput(normalized);
-    setResult(calculateLoan(normalized));
-    setProfileName(profile.name);
-    setSelectedProfileId(profile.id);
-    setLastCalculatedHash(hash);
-    setLastSavedHash(hash);
+  const applyDrafts = (next: LoanDrafts) => {
+    const previous = draftsRef.current;
+    if (next === previous) {
+      return;
+    }
+    draftsRef.current = next;
+    setDrafts(next);
+    if (next.newLoan !== previous.newLoan) {
+      (next.newLoan ? saveLoanInput(next.newLoan) : clearLoanInput()).catch(() => {});
+    }
+    if (next.edits !== previous.edits) {
+      saveProfileEdits(next.edits).catch(() => {});
+    }
+  };
+
+  /** Fills the form, and the results under it, with a saved loan or a new one. */
+  const showOnForm = (profile: SavedLoanProfile | null, value: LoanInput) => {
+    const validation = validateLoanInput(value);
+    const calculable = validation.ready && !validation.error;
+    // A copy, so the form refills even when it is handed the same loan again.
+    const loan = calculable ? normalizeInput(value) : { ...value };
+    setInput(loan);
+    setFormSeed(loan);
+    setDraftInput(loan);
+    setResult(calculable ? calculateLoan(loan) : null);
+    if (!calculable) {
+      resultsYRef.current = null;
+    }
+    setLastCalculatedHash(loanHash(loan));
+    setProfileName(
+      profile?.name ?? uniqueLoanName(t("profiles.defaultName"), savedProfilesRef.current)
+    );
+    setSelectedProfileId(profile?.id ?? null);
     setLoanFormMode("form");
+  };
+
+  /** Opens a saved loan, with any changes to it that were never saved. */
+  const openProfile = (profile: SavedLoanProfile) => {
+    if (profile.id !== selectedProfileId || loanFormMode !== "form") {
+      keepFormDraftRef.current();
+      showOnForm(profile, draftsRef.current.edits[profile.id] ?? profile.input);
+    }
     setScreen("calculator");
   };
 
   const startNewLoan = () => {
-    const fresh = emptyInput(defaultCurrencyCode);
-    const hash = JSON.stringify(normalizeInput(fresh));
-    setInput(fresh);
-    setFormSeed(fresh);
-    setDraftInput(fresh);
-    setResult(null);
-    resultsYRef.current = null;
-    setProfileName(t("profiles.defaultName"));
-    setSelectedProfileId(null);
-    setLastCalculatedHash(hash);
-    setLastSavedHash(hash);
-    setLoanFormMode("form");
+    applyDrafts(clearDraft(draftsRef.current, null));
+    showOnForm(null, emptyInput(defaultCurrencyCode));
+    setScreen("calculator");
   };
 
-  // What "Save first" in a leave-this-loan prompt goes on to do once the save
-  // lands. Cleared if the save dialog is cancelled, so the user stays put.
+  const resumeNewLoan = () => {
+    if (selectedProfileId !== null || loanFormMode !== "form") {
+      keepFormDraftRef.current();
+      showOnForm(null, draftsRef.current.newLoan ?? emptyInput(defaultCurrencyCode));
+    }
+    setScreen("calculator");
+  };
+
+  // What "Save first" goes on to do once the save lands. Cleared if the save
+  // dialog is cancelled, so the user stays put.
   const afterSaveRef = useRef<(() => void) | null>(null);
 
   /** Runs a pending "Save first" action. True when there was one. */
@@ -716,56 +731,66 @@ function AppContent() {
   };
 
   /**
-   * Guards anything that replaces the loan on the form. New loan asks every
-   * time there is a loan on the form, because one stray tap used to wipe a
-   * half-typed loan; opening another loan asks only when work would be lost.
+   * Opening a saved loan never costs the user anything, so it never asks.
+   * There is one slot for a new loan though, so starting another asks first.
    */
-  const confirmLeavingLoan = (kind: "new" | "switch", proceed: () => void) => {
-    const title = t(kind === "new" ? "leaveLoan.newTitle" : "leaveLoan.switchTitle");
-    const proceedLabel = t(kind === "new" ? "leaveLoan.startNew" : "leaveLoan.open");
-    if (!hasUnsavedWork) {
-      if (kind === "switch" || !selectedProfileId) {
-        // Nothing on the form to lose: a blank new loan, or a saved one.
-        proceed();
-        return;
-      }
-      Alert.alert(title, t("leaveLoan.savedBody", { name: profileName }), [
-        { text: t("common.cancel"), style: "cancel" },
-        { text: proceedLabel, onPress: proceed },
-      ]);
+  const requestNewLoan = () => {
+    keepFormDraftRef.current();
+    const existing = draftsRef.current.newLoan;
+    if (!existing) {
+      startNewLoan();
       return;
     }
-    const body = selectedProfileId
-      ? t("leaveLoan.editedBody", { name: profileName })
-      : t("leaveLoan.unsavedBody");
-    Alert.alert(title, body, [
+    const onForm = selectedProfileId === null && loanFormMode === "form";
+    const body =
+      existing.amountBorrowed > 0
+        ? t("drafts.startBody", {
+            amount: formatCurrency(existing.amountBorrowed, existing.currencyCode),
+          })
+        : t("drafts.startBodyNoAmount");
+    // Android shows three buttons at most.
+    Alert.alert(t("drafts.startTitle"), body, [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("leaveLoan.discard"), style: "destructive", onPress: proceed },
-      // Offered only when the form can be saved as it stands.
-      ...(canSaveLoan
-        ? [
-            {
-              text: t("leaveLoan.saveFirst"),
-              onPress: () => {
-                afterSaveRef.current = proceed;
-                openSaveDialog();
+      { text: t("drafts.replace"), style: "destructive", onPress: startNewLoan },
+      ...(!onForm
+        ? [{ text: t("drafts.resume"), onPress: resumeNewLoan }]
+        : canSaveLoan
+          ? [
+              {
+                text: t("drafts.saveFirst"),
+                onPress: () => {
+                  afterSaveRef.current = startNewLoan;
+                  openSaveDialog();
+                },
               },
-            },
-          ]
-        : []),
+            ]
+          : []),
     ]);
   };
 
-  const requestNewLoan = () => confirmLeavingLoan("new", startNewLoan);
-
-  const requestOpenProfile = (profile: SavedLoanProfile) => {
-    // Reopening the loan already on the form would throw its edits away for
-    // nothing, so that is just a return to the calculator.
-    if (profile.id === selectedProfileId && loanFormMode === "form") {
-      setScreen("calculator");
-      return;
-    }
-    confirmLeavingLoan("switch", () => openProfile(profile));
+  const confirmDiscardDraft = () => {
+    const profile = selectedProfile;
+    Alert.alert(
+      t(profile ? "drafts.discardEditsTitle" : "drafts.discardNewTitle"),
+      profile
+        ? t("drafts.discardEditsBody", { name: profile.name })
+        : t("drafts.discardNewBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("drafts.discard"),
+          style: "destructive",
+          onPress: () => {
+            if (profile) {
+              applyDrafts(clearDraft(draftsRef.current, profile.id));
+              showOnForm(profile, profile.input);
+            } else {
+              startNewLoan();
+            }
+          },
+        },
+      ]
+    );
   };
 
   const saveCurrentProfile = async (asNew: boolean) => {
@@ -783,7 +808,7 @@ function AppContent() {
           : profile
       );
       await persistProfiles(updated);
-      setLastSavedHash(inputHash);
+      applyDrafts(clearDraft(draftsRef.current, selectedProfileId));
       setSaveDialogVisible(false);
       if (continueAfterSave(t("profiles.updatedBody"))) {
         return;
@@ -811,8 +836,10 @@ function AppContent() {
       updatedAt: now,
     };
     await persistProfiles([newProfile, ...savedProfiles]);
+    // The changes went into the new loan, so the one they were made to goes
+    // back to how it was saved.
+    applyDrafts(clearDraft(draftsRef.current, selectedProfileId));
     setSelectedProfileId(newProfile.id);
-    setLastSavedHash(inputHash);
     setSaveDialogVisible(false);
     if (continueAfterSave(t("profiles.savedBody"))) {
       return;
@@ -829,9 +856,11 @@ function AppContent() {
   const deleteProfile = async (id: string) => {
     const updated = savedProfiles.filter((profile) => profile.id !== id);
     await persistProfiles(updated);
+    applyDrafts(clearDraft(draftsRef.current, id));
     if (selectedProfileId === id) {
-      setSelectedProfileId(null);
-      setProfileName("");
+      const { newLoan } = draftsRef.current;
+      showOnForm(null, newLoan ?? emptyInput(defaultCurrencyCode));
+      setLoanFormMode(newLoan ? "form" : "chooser");
     }
   };
 
@@ -1162,6 +1191,7 @@ function AppContent() {
             // top once the loan picker above it has scrolled away.
             stickyHeaderIndices={[1]}
           >
+            <View>
             <View style={styles.activeLoanRow}>
               <Pressable
                 style={styles.loanPickerButton}
@@ -1219,6 +1249,21 @@ function AppContent() {
                 <Ionicons name="add" size={16} color={colors.accentTextStrong} />
                 <Text style={styles.newLoanButtonText}>{t("app.newLoan")}</Text>
               </Pressable>
+            </View>
+            {hasUnsavedWork ? (
+              <View style={styles.draftHintRow}>
+                <Text style={styles.draftHint}>
+                  {t(selectedProfile ? "drafts.editedHint" : "drafts.newHint")}
+                </Text>
+                <Pressable
+                  onPress={confirmDiscardDraft}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.draftDiscard}>{t("drafts.discard")}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             </View>
 
             <View
@@ -1494,7 +1539,7 @@ function AppContent() {
               onBack={() => setScreen("saved")}
               onOpenProfile={(profile) => {
                 exitCompareSelectMode();
-                requestOpenProfile(profile);
+                openProfile(profile);
               }}
             />
           </SwipeBackView>
@@ -1572,7 +1617,7 @@ function AppContent() {
                       toggleCompareSelection(item.id);
                       return;
                     }
-                    requestOpenProfile(item);
+                    openProfile(item);
                   }}
                   onLongPress={() => {
                     if (!compareSelectMode) {
@@ -1586,6 +1631,10 @@ function AppContent() {
                       <Text style={styles.savedCardBadge}>
                         {selectedIndex === 0 ? "A" : "B"}
                       </Text>
+                    ) : drafts.edits[item.id] ? (
+                      <View style={styles.editedBadge}>
+                        <Text style={styles.editedBadgeText}>{t("drafts.editedBadge")}</Text>
+                      </View>
                     ) : null}
                   </View>
                   <Text style={styles.savedCardMeta}>
@@ -1718,6 +1767,33 @@ function AppContent() {
           >
             <Pressable style={styles.modalCard} onPress={() => {}}>
               <Text style={styles.modalTitle}>{t("loanPicker.title")}</Text>
+              {drafts.newLoan ? (
+                <Pressable
+                  style={[
+                    styles.loanPickerRow,
+                    selectedProfileId === null && styles.loanPickerRowCurrent,
+                  ]}
+                  onPress={() => {
+                    setLoanPickerVisible(false);
+                    resumeNewLoan();
+                  }}
+                >
+                  <View style={styles.loanPickerRowText}>
+                    <Text style={styles.loanPickerRowName} numberOfLines={1}>
+                      {t("drafts.unsavedLoan")}
+                    </Text>
+                    <Text style={styles.loanPickerRowMeta} numberOfLines={1}>
+                      {drafts.newLoan.amountBorrowed > 0
+                        ? formatCurrency(
+                            drafts.newLoan.amountBorrowed,
+                            drafts.newLoan.currencyCode
+                          )
+                        : t("drafts.notFinished")}
+                    </Text>
+                  </View>
+                  <View style={styles.unsavedDot} />
+                </Pressable>
+              ) : null}
               {savedProfiles.length === 0 ? (
                 <Text style={styles.loanPickerEmpty}>{t("loanPicker.empty")}</Text>
               ) : (
@@ -1736,13 +1812,7 @@ function AppContent() {
                         ]}
                         onPress={() => {
                           setLoanPickerVisible(false);
-                          if (hasUnsavedWork) {
-                            // iOS drops an alert raised while a modal is still
-                            // fading out, so ask once the picker has gone.
-                            setTimeout(() => requestOpenProfile(profile), 350);
-                          } else {
-                            requestOpenProfile(profile);
-                          }
+                          openProfile(profile);
                         }}
                       >
                         <View style={styles.loanPickerRowText}>
@@ -1753,6 +1823,9 @@ function AppContent() {
                             {buildSavedProfileCardSummary(profile).headline}
                           </Text>
                         </View>
+                        {drafts.edits[profile.id] ? (
+                          <View style={styles.unsavedDot} />
+                        ) : null}
                         {isCurrent ? (
                           <Ionicons
                             name="checkmark"
@@ -1841,7 +1914,6 @@ function AppContent() {
                 <Pressable
                   style={styles.secondaryButton}
                   onPress={() => {
-                    setSelectedProfileId(null);
                     saveCurrentProfile(true).catch(() => {});
                   }}
                 >
@@ -1913,6 +1985,36 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       fontWeight: "800",
       color: colors.text,
+    },
+    draftHintRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginTop: 6,
+      paddingHorizontal: 4,
+    },
+    draftHint: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    draftDiscard: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.danger,
+    },
+    editedBadge: {
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      backgroundColor: colors.warningBg,
+    },
+    editedBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.warning,
     },
     unsavedDot: {
       width: 8,
