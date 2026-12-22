@@ -102,9 +102,11 @@ On the app's **App Store** tab:
   so Apple also requires 13" iPad screenshots (2064 × 2752). Run **Actions → iOS
   Screenshots** to get both: it builds the app for the simulator, fills it with
   sample loans and reminders (`scripts/screenshots/seed.mjs`), taps through the
-  screens with Maestro (`scripts/screenshots/tour.yaml`), and attaches the PNGs
-  to the run as `app-store-screenshots`. Drag each folder into the matching
-  size on the version page.
+  screens with Maestro (`scripts/screenshots/tour.yaml`), puts each one in a
+  device frame under a headline (`scripts/screenshots/frame.mjs`), and attaches
+  the PNGs to the run as `app-store-screenshots`. Drag each device's folder into
+  the matching size on the version page. Headlines and their order are in
+  `scripts/screenshots/captions.json`; screenshots without a frame are in `plain`.
 - Description, keywords, and a support URL. The GitHub repo or the privacy
   policy page is enough as a support URL.
 - Privacy policy URL: <https://slc.danaahmadi2014.workers.dev>

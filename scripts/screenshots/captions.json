@@ -1,0 +1,49 @@
+{
+  "images": [
+    {
+      "screenshot": "01-home",
+      "title": "All your loans in one place",
+      "text": "See what you repay each month and what's left to pay"
+    },
+    {
+      "screenshot": "03-breakdown",
+      "title": "See what a loan really costs",
+      "text": "Repayments, total interest and fees, worked out as you type"
+    },
+    {
+      "screenshot": "04-balance-chart",
+      "title": "Find out how extra repayments help",
+      "text": "Compare the balance with and without them"
+    },
+    {
+      "screenshot": "05-borrowing-power",
+      "title": "Estimate how much you could borrow",
+      "text": "From your income and debts, for 35 countries"
+    },
+    {
+      "screenshot": "07-compare",
+      "title": "Compare loans side by side",
+      "text": "Rates, repayments and total cost at a glance"
+    },
+    {
+      "screenshot": "02-tools",
+      "title": "Tools for every loan question",
+      "text": "Refinancing, payoff plans, savings goals and more"
+    },
+    {
+      "screenshot": "08-reminder",
+      "title": "Keep track of every repayment",
+      "text": "Upcoming dates, payment history and optional alerts"
+    },
+    {
+      "screenshot": "06-saved-loans",
+      "title": "Save every loan you're weighing up",
+      "text": "Your loans stay on your device, with no account needed"
+    }
+  ],
+  "feature": {
+    "title": "Simple Loan Calculator",
+    "text": "Repayments, borrowing power and reminders in one place",
+    "screenshots": ["01-home", "04-balance-chart"]
+  }
+}
