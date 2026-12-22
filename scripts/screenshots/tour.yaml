@@ -15,14 +15,14 @@ appId: com.danaa.loancalculator
     timeout: 60000
 - extendedWaitUntil:
     visible: ".*Next repayments.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
 
 - tapOn: "Tools"
 - extendedWaitUntil:
     visible: ".*Borrowing power.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 02-tools
 
@@ -31,7 +31,7 @@ appId: com.danaa.loancalculator
 - tapOn: ".*Family home.*"
 - extendedWaitUntil:
     visible: ".*Loan Profile.*"
-    timeout: 15000
+    timeout: 60000
 # The balance chart takes pan and pinch gestures, so a swipe that lands on it
 # never scrolls the page; scrollUntilVisible swipes mid-screen and gets stuck.
 # These swipe slowly, in small steps, in the page's left margin.
@@ -80,7 +80,7 @@ appId: com.danaa.loancalculator
 - tapOn: ".*Borrowing power.*"
 - extendedWaitUntil:
     visible: ".*My income.*"
-    timeout: 15000
+    timeout: 60000
 - tapOn:
     text: "Take-home pay a month"
     index: 1
@@ -121,7 +121,7 @@ appId: com.danaa.loancalculator
 - tapOn: "Saved"
 - extendedWaitUntil:
     visible: ".*Investment unit.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 06-saved-loans
 
@@ -132,7 +132,7 @@ appId: com.danaa.loancalculator
 - tapOn: "Compare"
 - extendedWaitUntil:
     visible: ".*Compare loans.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 07-compare
 - tapOn: "Back"
@@ -141,10 +141,10 @@ appId: com.danaa.loancalculator
 - tapOn: "Repayment reminders.*"
 - extendedWaitUntil:
     visible: "Active.*"
-    timeout: 15000
+    timeout: 60000
 - tapOn: ".*Family home.*"
 - extendedWaitUntil:
     visible: ".*Next payment.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 08-reminder

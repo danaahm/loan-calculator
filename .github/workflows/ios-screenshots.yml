@@ -8,15 +8,11 @@ name: iOS Screenshots
 # (scripts/screenshots/seed.mjs), then Maestro taps through the screens
 # (scripts/screenshots/tour.yaml).
 #
-# Pull requests that change the tour run it too, so a broken tap shows up
-# before merge. Nothing here uses secrets, so fork PRs are safe.
+# Started by hand only: it can take over an hour, and GitHub is often short of
+# Macs. scripts/screenshots/ios-on-mac.sh does the same on your own Mac.
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/ios-screenshots.yml"
-      - "scripts/screenshots/**"
 
 concurrency:
   group: ios-screenshots
@@ -65,24 +61,10 @@ jobs:
         run: pod install
         working-directory: ios
 
-      # Release, so the JavaScript is bundled into the app and no Metro server
-      # or dev menu shows up in the screenshots.
       - name: Build for the simulator
         run: |
-          workspace=$(ls -d ios/*.xcworkspace | head -1)
-          scheme=$(basename "$workspace" .xcworkspace)
-          xcodebuild \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
-            -configuration Release \
-            -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath build/ios \
-            ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO \
-            -quiet
-          app=$(ls -d build/ios/Build/Products/Release-iphonesimulator/*.app | head -1)
-          echo "APP_PATH=$PWD/$app" >> "$GITHUB_ENV"
+          app=$(bash scripts/screenshots/build-ios.sh)
+          echo "APP_PATH=$app" >> "$GITHUB_ENV"
 
       - name: Install Maestro
         run: |

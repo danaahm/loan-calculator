@@ -107,6 +107,9 @@ On the app's **App Store** tab:
   the PNGs to the run as `app-store-screenshots`. Drag each device's folder into
   the matching size on the version page. Headlines and their order are in
   `scripts/screenshots/captions.json`; screenshots without a frame are in `plain`.
+  When GitHub has no Mac free, `bash scripts/screenshots/ios-on-mac.sh` makes the
+  same images on your own Mac, in `screenshots/`. It needs Xcode 26.4 or later and
+  lists anything else that is missing.
 - Description, keywords, and a support URL. The GitHub repo or the privacy
   policy page is enough as a support URL.
 - Privacy policy URL: <https://slc.danaahmadi2014.workers.dev>
