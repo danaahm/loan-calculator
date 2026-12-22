@@ -150,6 +150,49 @@ describe("calculateExtraEffect", () => {
     );
   });
 
+  it("shortens an interest-free loan by exactly what a one-off payment covers", () => {
+    // 300,000 over 30 years is 833.33 a month; 100,000 is ten years of that.
+    const loan = loanInput({ annualInterestRatePercent: 0 });
+    for (const afterYears of [0, 5]) {
+      const effect = calculateExtraEffect(loan, 0, "monthly", {
+        amount: 100_000,
+        afterYears,
+      });
+      expect(effect?.yearsSaved).toBeCloseTo(10);
+      expect(effect?.interestSaved).toBe(0);
+    }
+  });
+
+  it("keeps the repayment the same after a one-off payment", () => {
+    // Repayments left on 250,000 at the 300,000 loan's own repayment.
+    const repayment = (300_000 * 0.005) / (1 - 1.005 ** -360);
+    const months = Math.ceil(
+      -Math.log(1 - (250_000 * 0.005) / repayment) / Math.log(1.005)
+    );
+    const effect = calculateExtraEffect(loanInput(), 0, "monthly", {
+      amount: 50_000,
+      afterYears: 0,
+    });
+    expect(effect?.yearsWith).toBeCloseTo(months / 12);
+  });
+
+  it("saves less the later a one-off payment is made, and nothing once it is repaid", () => {
+    const savedAfter = (afterYears: number) =>
+      calculateExtraEffect(loanInput(), 0, "monthly", { amount: 50_000, afterYears })
+        ?.interestSaved ?? 0;
+    expect(savedAfter(0)).toBeGreaterThan(savedAfter(10));
+    expect(savedAfter(10)).toBeGreaterThan(0);
+    expect(savedAfter(40)).toBe(0);
+  });
+
+  it("copes with a one-off payment larger than the loan", () => {
+    const effect = calculateExtraEffect(loanInput(), 0, "monthly", {
+      amount: 900_000,
+      afterYears: 0,
+    });
+    expect(effect).toMatchObject({ interestWith: 0, yearsWith: 0 });
+  });
+
   it("changes nothing when the extra is zero", () => {
     expect(calculateExtraEffect(loanInput(), 0, "monthly")?.interestSaved).toBe(0);
   });

@@ -2,15 +2,18 @@ import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
 import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
+import { type LoanCategory } from "../types/loan";
 import { type LoanReminder } from "../types/reminder";
 import { formatDisplayDate } from "../utils/dateIso";
 import { formatCurrency, formatFrequencyLabel } from "../utils/format";
 import { isReminderOverdue } from "../utils/dueTone";
 import { amountDueForReminder } from "../utils/reminderMath";
 import { DueChip } from "./DueChip";
+import { LoanTypeIcon } from "./LoanType";
 
 interface ReminderCardProps {
   reminder: LoanReminder;
+  category?: LoanCategory;
   notificationsAvailable: boolean;
   onPress: () => void;
   onToggleNotifications: (enabled: boolean) => void;
@@ -20,6 +23,7 @@ interface ReminderCardProps {
 
 export const ReminderCard = ({
   reminder,
+  category,
   notificationsAvailable,
   onPress,
   onToggleNotifications,
@@ -44,6 +48,7 @@ export const ReminderCard = ({
       ]}
     >
       <View style={styles.titleRow}>
+        <LoanTypeIcon category={category} size={30} />
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
           {reminder.name}
         </Text>

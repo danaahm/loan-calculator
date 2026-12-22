@@ -9,6 +9,7 @@ import {
   ToolComparison,
   ToolField,
   ToolFieldRow,
+  ToolNote,
   ToolPage,
   ToolResult,
   fieldNumber,
@@ -64,6 +65,8 @@ export const ExtraRepaymentScreen = ({
 
   const [profile, setProfile] = useState<SavedLoanProfile | null>(profiles[0] ?? null);
   const [extra, setExtra] = useState(() => extraOf(profile));
+  const [oneOffAmount, setOneOffAmount] = useState("");
+  const [oneOffAfter, setOneOffAfter] = useState("");
   const [amount, setAmount] = useState("");
   const [rate, setRate] = useState("6");
   const [years, setYears] = useState("30");
@@ -79,9 +82,15 @@ export const ExtraRepaymentScreen = ({
     [amount, defaultCurrencyCode, profile, rate, years]
   );
   const extraAmount = fieldNumber(extra.amount);
+  const oneOff = fieldNumber(oneOffAmount);
+  const afterYears = fieldNumber(oneOffAfter);
   const effect = useMemo(
-    () => calculateExtraEffect(loan, extraAmount, extra.frequency),
-    [extra.frequency, extraAmount, loan]
+    () =>
+      calculateExtraEffect(loan, extraAmount, extra.frequency, {
+        amount: oneOff,
+        afterYears,
+      }),
+    [afterYears, extra.frequency, extraAmount, loan, oneOff]
   );
 
   const symbol = getCurrencySymbol(loan.currencyCode);
@@ -163,6 +172,23 @@ export const ExtraRepaymentScreen = ({
           accessibilityLabel={t("loanForm.extraFrequency")}
         />
       </ToolCard>
+      <ToolCard>
+        <ToolFieldRow>
+          <ToolField
+            label={t("tools.extra.oneOff")}
+            value={oneOffAmount}
+            onChange={setOneOffAmount}
+            prefix={symbol}
+            money
+          />
+          <ToolField
+            label={t("tools.extra.oneOffAfter")}
+            value={oneOffAfter}
+            onChange={setOneOffAfter}
+            placeholder="0"
+          />
+        </ToolFieldRow>
+      </ToolCard>
       {effect ? (
         <ToolComparison
           columns={[t("tools.extra.without"), t("tools.extra.with")]}
@@ -171,7 +197,7 @@ export const ExtraRepaymentScreen = ({
               label: t("tools.extra.paidOffIn"),
               values: [
                 formatLoanLengthLabel(effect.yearsWithout),
-                formatLoanLengthLabel(effect.yearsWith),
+                formatLoanLengthLabel(effect.yearsWith) || t("common.emptyValue"),
               ],
             },
             {
@@ -181,11 +207,14 @@ export const ExtraRepaymentScreen = ({
           ]}
         />
       ) : null}
+      {oneOff > 0 ? <ToolNote text={t("tools.extra.oneOffNote")} /> : null}
       {canUse ? (
         <ToolButton
           label={
             profile
-              ? t("tools.extra.apply", { name: profile.name })
+              ? t(oneOff > 0 ? "tools.extra.applyRegular" : "tools.extra.apply", {
+                  name: profile.name,
+                })
               : t("tools.extra.open")
           }
           onPress={() => {

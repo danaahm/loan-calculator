@@ -170,9 +170,29 @@ export interface LoanCalculationResult {
   };
 }
 
+/** What a saved loan is for. Shown as an icon, so loans tell apart at a glance. */
+export type LoanCategory =
+  | "home"
+  | "investment"
+  | "car"
+  | "solar"
+  | "personal"
+  | "other";
+
+export const LOAN_CATEGORIES: LoanCategory[] = [
+  "home",
+  "investment",
+  "car",
+  "solar",
+  "personal",
+  "other",
+];
+
 export interface SavedLoanProfile {
   id: string;
   name: string;
+  /** Absent until the user picks one, and on loans saved before 1.11. */
+  category?: LoanCategory;
   input: LoanInput;
   createdAt: string;
   updatedAt: string;

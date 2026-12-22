@@ -6,24 +6,33 @@ import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
 
-export type ToolId = "borrow" | "extra" | "refinance" | "compare" | "basic";
+export type ToolId =
+  | "borrow"
+  | "extra"
+  | "refinance"
+  | "payoff"
+  | "goal"
+  | "compare"
+  | "basic";
 
 const TOOLS: { id: ToolId; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: "extra", icon: "trending-down-outline" },
   { id: "borrow", icon: "wallet-outline" },
   { id: "refinance", icon: "swap-horizontal-outline" },
+  { id: "payoff", icon: "flag-outline" },
+  { id: "goal", icon: "trophy-outline" },
   { id: "compare", icon: "git-compare-outline" },
   { id: "basic", icon: "calculator-outline" },
 ];
 
 interface ToolsScreenProps {
-  /** Comparing needs two saved loans; the card says so until there are. */
-  canCompare: boolean;
+  /** Tools that need more loans first, with the text that says so. */
+  unavailable: Partial<Record<ToolId, string>>;
   onOpen: (tool: ToolId) => void;
   bottomSpace: number;
 }
 
-export const ToolsScreen = ({ canCompare, onOpen, bottomSpace }: ToolsScreenProps) => {
+export const ToolsScreen = ({ unavailable, onOpen, bottomSpace }: ToolsScreenProps) => {
   const { colors } = useTheme();
   const t = useTranslation();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -38,7 +47,8 @@ export const ToolsScreen = ({ canCompare, onOpen, bottomSpace }: ToolsScreenProp
         {t("tools.title")}
       </Text>
       {TOOLS.map((tool) => {
-        const disabled = tool.id === "compare" && !canCompare;
+        const reason = unavailable[tool.id];
+        const disabled = reason !== undefined;
         return (
           <Pressable
             key={tool.id}
@@ -58,7 +68,7 @@ export const ToolsScreen = ({ canCompare, onOpen, bottomSpace }: ToolsScreenProp
             <View style={styles.copy}>
               <Text style={styles.title}>{t(`tools.${tool.id}.title`)}</Text>
               <Text style={styles.hint}>
-                {t(disabled ? "compare.needTwo" : `tools.${tool.id}.hint`)}
+                {reason ?? t(`tools.${tool.id}.hint`)}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

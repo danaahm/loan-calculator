@@ -72,9 +72,9 @@ const carLoan = loanInput({
 });
 
 const profiles = [
-  { id: "seed-family-home", name: "Family home", input: familyHome, createdAt: stamp, updatedAt: stamp },
-  { id: "seed-investment", name: "Investment unit", input: investmentUnit, createdAt: stamp, updatedAt: stamp },
-  { id: "seed-car", name: "Car loan", input: carLoan, createdAt: stamp, updatedAt: stamp },
+  { id: "seed-family-home", name: "Family home", category: "home", input: familyHome, createdAt: stamp, updatedAt: stamp },
+  { id: "seed-investment", name: "Investment unit", category: "investment", input: investmentUnit, createdAt: stamp, updatedAt: stamp },
+  { id: "seed-car", name: "Car loan", category: "car", input: carLoan, createdAt: stamp, updatedAt: stamp },
 ];
 
 /**

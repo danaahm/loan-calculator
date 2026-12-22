@@ -3,13 +3,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { DueChip } from "../components/DueChip";
+import { LoanTypeIcon } from "../components/LoanType";
 import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
-import { type LoanInput } from "../types/loan";
+import { type LoanInput, type SavedLoanProfile } from "../types/loan";
 import { type LoanReminder } from "../types/reminder";
 import { formatDisplayDate } from "../utils/dateIso";
 import { formatCurrency, formatCurrencyWhole } from "../utils/format";
+import { reminderCategory } from "../utils/loanCategory";
 import { type LoansOverview } from "../utils/loanOverview";
 import { type UpcomingRepayment } from "../utils/reminderMath";
 
@@ -20,6 +22,7 @@ interface HomeScreenProps {
   overview: LoansOverview[];
   /** One entry per tracked loan, soonest first. */
   repayments: UpcomingRepayment[];
+  profiles: SavedLoanProfile[];
   draft: LoanInput | null;
   /** Nothing worked out or saved yet, so Home leads with starting a loan. */
   firstRun: boolean;
@@ -37,6 +40,7 @@ interface HomeScreenProps {
 export const HomeScreen = ({
   overview,
   repayments,
+  profiles,
   draft,
   firstRun,
   canCompare,
@@ -149,6 +153,7 @@ export const HomeScreen = ({
                 onPress={() => onOpenReminder(item.reminder)}
                 accessibilityRole="button"
               >
+                <LoanTypeIcon category={reminderCategory(item.reminder, profiles)} />
                 <View style={styles.rowMain}>
                   <Text style={styles.rowName} numberOfLines={1}>
                     {item.reminder.name}

@@ -365,3 +365,13 @@ export const applyCalcKey = (state: CalcState, key: CalcKey): CalcState => {
 
   return state;
 };
+
+/**
+ * What the sum comes to as an amount of money, finished with "=" if it has not
+ * been: whole cents, or `null` when it is not an amount above zero.
+ */
+export const amountFromCalc = (state: CalcState): number | null => {
+  const settled = applyCalcKey(state, "=");
+  const amount = settled.error ? 0 : Math.round(Number(settled.display) * 100) / 100;
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+};

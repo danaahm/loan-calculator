@@ -1,3 +1,5 @@
+import { type LoanCategory } from "../types/loan";
+
 export type ThemeColors = {
   page: string;
   card: string;
@@ -211,4 +213,32 @@ export const darkColors: ThemeColors = {
   glassSolid: "rgba(30,41,59,0.97)",
   glassBorder: "rgba(226,232,240,0.16)",
   glassShadow: "rgba(0,0,0,0.5)",
+};
+
+interface LoanTypeTint {
+  icon: string;
+  background: string;
+}
+
+/** One colour per loan type, so a loan is recognised before its name is read. */
+export const loanTypeTints: Record<
+  "light" | "dark",
+  Record<LoanCategory, LoanTypeTint>
+> = {
+  light: {
+    home: { icon: "#2563eb", background: "#dbeafe" },
+    investment: { icon: "#7c3aed", background: "#ede9fe" },
+    car: { icon: "#0e7490", background: "#cffafe" },
+    solar: { icon: "#b45309", background: "#fef3c7" },
+    personal: { icon: "#047857", background: "#d1fae5" },
+    other: { icon: "#475569", background: "#e2e8f0" },
+  },
+  dark: {
+    home: { icon: "#93c5fd", background: "#1e3a8a" },
+    investment: { icon: "#c4b5fd", background: "#4c1d95" },
+    car: { icon: "#67e8f9", background: "#164e63" },
+    solar: { icon: "#fcd34d", background: "#78350f" },
+    personal: { icon: "#6ee7b7", background: "#064e3b" },
+    other: { icon: "#cbd5e1", background: "#475569" },
+  },
 };

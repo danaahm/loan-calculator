@@ -14,9 +14,9 @@
     "ok": "OK",
     "open": "Open",
     "remove": "Remove",
-    "rename": "Rename",
     "save": "Save",
-    "unarchive": "Unarchive"
+    "unarchive": "Unarchive",
+    "edit": "Edit"
   },
   "tabs": {
     "home": "Home",
@@ -36,7 +36,7 @@
     "savedState": "Saved"
   },
   "drafts": {
-    "newHint": "Not saved yet. It stays here until you save or discard it.",
+    "newHint": "Kept here until you save or discard it.",
     "editedHint": "Unsaved changes. They stay here if you open another loan.",
     "discard": "Discard",
     "discardNewTitle": "Discard this loan?",
@@ -409,7 +409,9 @@
     "undoLastEntry": "Undo last entry",
     "editDetails": "Edit details",
     "refreshFrom": "Refresh terms from {name}",
-    "deleteReminder": "Delete reminder"
+    "deleteReminder": "Delete reminder",
+    "refreshed": "Terms updated.",
+    "refreshedRepayment": "Terms updated. The repayment is now {amount}, was {previous}."
   },
   "editor": {
     "titleNew": "New reminder",
@@ -490,8 +492,8 @@
     "deleteBody": "Are you sure you want to delete \"{name}\"?",
     "missingTitle": "Profile missing",
     "missingBody": "The linked saved loan is no longer available.",
-    "renameTitle": "Rename Profile",
-    "saveName": "Save Name",
+    "renameTitle": "Name and type",
+    "saveName": "Save",
     "saveTitle": "Save Loan Profile",
     "saveProfile": "Save Profile",
     "saveAsNew": "Save As New",
@@ -517,7 +519,7 @@
     "monthlyRepayment": "Monthly repayment",
     "extra": {
       "title": "Extra repayments",
-      "hint": "See the interest and time you save by paying more.",
+      "hint": "See the interest and time you save by paying more, regularly or once.",
       "result": "Interest you save",
       "empty": "Enter the loan below to see what paying extra saves.",
       "sooner": "Paid off {time} sooner",
@@ -526,7 +528,11 @@
       "with": "With extra",
       "paidOffIn": "Paid off in",
       "apply": "Add to {name}",
-      "open": "Open as a new loan"
+      "open": "Open as a new loan",
+      "oneOff": "One-off payment",
+      "oneOffAfter": "After (years)",
+      "oneOffNote": "The one-off payment is only part of this estimate. Once you pay it, record it as an extra payment on the loan's reminder.",
+      "applyRegular": "Add the regular extra to {name}"
     },
     "borrow": {
       "title": "Borrowing power",
@@ -557,6 +563,47 @@
       "now": "Now",
       "after": "After",
       "interestLeft": "Interest left to pay"
+    },
+    "payoff": {
+      "title": "Payoff planner",
+      "hint": "Find the best order to pay off several loans.",
+      "needTwo": "Save at least two loans in the same currency to plan paying them off.",
+      "result": "Every loan paid off in",
+      "savesTime": "Saves {amount} in interest and {time}, compared with paying each loan separately",
+      "saves": "Saves {amount} in interest, compared with paying each loan separately",
+      "pickTwo": "Tick at least two loans to plan with.",
+      "noPlan": "These repayments don't clear every loan.",
+      "growing": "The repayment on {name} doesn't cover its interest, so the balance never falls. Untick it, or check its repayment.",
+      "extra": "Extra you can pay each month, in total",
+      "order": "Which loan gets the extra",
+      "highestRate": "Highest rate first",
+      "smallestBalance": "Smallest first",
+      "highestRateHint": "The extra goes to the loan with the highest rate. When it is paid off, its repayment moves to the next one.",
+      "smallestBalanceHint": "The extra goes to the smallest loan. When it is paid off, its repayment moves to the next one.",
+      "loans": "Loans in the plan",
+      "loanLine": "{balance} at {rate}, {repayment} a month",
+      "clearedIn": "Paid off in {time}",
+      "allPaid": "All paid off in",
+      "firstPaid": "First one paid off in",
+      "same": "Both orders cost about the same for these loans.",
+      "tradeOff": "Highest rate first saves {amount} more. Smallest first pays off a loan {time} sooner.",
+      "rateWins": "Highest rate first saves {amount} more.",
+      "smallestWins": "Smallest first saves {amount} more.",
+      "assumptions": "Uses the normal repayment on each loan. Fees, offsets, interest-only periods and future rate changes are left out."
+    },
+    "goal": {
+      "title": "Savings goal",
+      "hint": "See how long a deposit or other goal takes to save.",
+      "result": "You reach your goal in",
+      "empty": "Enter your goal and what you can save.",
+      "never": "At this pace it takes more than 100 years. Try saving more.",
+      "already": "Already there",
+      "detail": "Around {date}, with {interest} of interest before tax",
+      "target": "Goal",
+      "saved": "Saved so far",
+      "contribution": "You save",
+      "frequency": "How often you save",
+      "boost": "Save {amount} more each time and you get there {time} sooner."
     },
     "compare": {
       "title": "Compare loans",
@@ -746,5 +793,38 @@
       "web": "Phone alerts are available on iOS and Android.",
       "device": "Phone alerts are not available on this device."
     }
+  },
+  "loanType": {
+    "label": "Type (optional)",
+    "home": {
+      "label": "Home",
+      "name": "Home loan"
+    },
+    "investment": {
+      "label": "Investment",
+      "name": "Investment loan"
+    },
+    "car": {
+      "label": "Car",
+      "name": "Car loan"
+    },
+    "solar": {
+      "label": "Solar",
+      "name": "Solar loan"
+    },
+    "personal": {
+      "label": "Personal",
+      "name": "Personal loan"
+    },
+    "other": {
+      "label": "Other",
+      "name": "Other loan"
+    }
+  },
+  "amountCalc": {
+    "title": "Work out the amount",
+    "hint": "For example, the price less your deposit: 650,000 − 20%",
+    "use": "Use {amount}",
+    "useNothing": "Enter a sum"
   }
 }

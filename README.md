@@ -21,7 +21,7 @@ It runs on Android and iOS, works fully offline, and stores data on the device o
 - Save, load, rename, delete, and reorder loan profiles
 - Side-by-side comparison of two saved loans
 - Unsaved work kept per loan: a new loan and each saved loan hold their own draft, so switching never loses anything
-- Tools: extra repayments, borrowing power, refinance check (with break-even), compare, and a basic calculator with local history
+- Tools: extra repayments (regular and one-off), borrowing power, refinance check (with break-even), payoff planner for several loans, savings goal, compare, and a basic calculator with local history
 - Repayment reminders: schedule, extra payments, rate changes, an interest-only period that switches to principal and interest when it ends, balance corrections to match the lender's figure, archive, and local notifications
 - Damaged storage protection: data the app cannot read is set aside rather than overwritten, and the user is told
 - Settings: light / dark / system theme and reminder notification preferences
@@ -45,7 +45,7 @@ It runs on Android and iOS, works fully offline, and stores data on the device o
 
 - `App.tsx` — app shell, tabs, and screen routing
 - `index.ts` — Expo entry
-- `src/screens/` — Home, tools (extra repayments, borrowing power, refinance, basic calculator), compare, reminders, settings; the loan and saved tabs live in `App.tsx`
+- `src/screens/` — Home, tools (extra repayments, borrowing power, refinance, payoff planner, savings goal, basic calculator), compare, reminders, settings; the loan and saved tabs live in `App.tsx`
 - `src/components/` — form, charts, amortization grid, reminder cards, date picker
 - `src/notifications/reminderNotifications.ts` — local notification scheduling
 - `src/utils/loanMath.ts` — loan amortization
@@ -53,6 +53,7 @@ It runs on Android and iOS, works fully offline, and stores data on the device o
 - `src/utils/profileCompare.ts` — saved-loan comparison
 - `src/utils/loanDrafts.ts` — unsaved work, one slot per loan
 - `src/utils/loanTools.ts` — borrowing power, refinance and extra repayment maths
+- `src/utils/payoffPlan.ts`, `src/utils/savingsGoal.ts` — payoff order and savings goal maths
 - `src/utils/__tests__/`, `src/storage/__tests__/` — unit tests
 - `src/storage/localState.ts` — AsyncStorage helpers
 - `modules/play-updates/` — local Expo module wrapping Google Play In-App Updates (Android only)

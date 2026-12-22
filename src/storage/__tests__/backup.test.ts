@@ -86,6 +86,20 @@ describe("parseBackup", () => {
     expect(reparsed.backup.data).toEqual(parsed.backup.data);
   });
 
+  it("keeps a loan's type, and drops one it does not know", () => {
+    const typed = (category: unknown) => {
+      const parsed = parseBackup(
+        validFile({
+          data: { profiles: [{ id: "p", name: "Loan", category, input: loanInput() }] },
+        })
+      );
+      return parsed.ok ? parsed.backup.data.profiles[0] : null;
+    };
+    expect(typed("solar")?.category).toBe("solar");
+    expect(typed("boat")).not.toHaveProperty("category");
+    expect(typed(undefined)).not.toHaveProperty("category");
+  });
+
   describe("files it refuses", () => {
     it("rejects text that is not JSON", () => {
       expect(parseBackup("not json at all")).toEqual({

@@ -2,6 +2,7 @@ import { type BasicCalcHistoryEntry } from "../types/basicCalculator";
 import { type LoanInput, type SavedLoanProfile } from "../types/loan";
 import { type LoanReminder } from "../types/reminder";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "../types/settings";
+import { isLoanCategory } from "../utils/loanCategory";
 import { reviveDraft } from "../utils/loanDrafts";
 import { normalizeInput } from "../utils/loanMath";
 import {
@@ -85,7 +86,7 @@ const normalizeProfile = (value: unknown): SavedLoanProfile | null => {
   if (!isRecord(value)) {
     return null;
   }
-  const { id, name, input, createdAt, updatedAt } = value;
+  const { id, name, category, input, createdAt, updatedAt } = value;
   if (typeof id !== "string" || id.length === 0) {
     return null;
   }
@@ -99,6 +100,7 @@ const normalizeProfile = (value: unknown): SavedLoanProfile | null => {
   return {
     id,
     name,
+    ...(isLoanCategory(category) ? { category } : {}),
     input: normalizeInput(input as Partial<LoanInput>),
     createdAt: typeof createdAt === "string" ? createdAt : now,
     updatedAt: typeof updatedAt === "string" ? updatedAt : now,

@@ -4,7 +4,13 @@ import {
   type SavedLoanProfile,
 } from "../types/loan";
 import { type LoanReminder } from "../types/reminder";
-import { calculateBaseRepayment, calculateLoan, normalizeInput } from "./loanMath";
+import {
+  calculateBaseRepayment,
+  calculateLoan,
+  calculateWithOneOff,
+  normalizeInput,
+  type OneOffPayment,
+} from "./loanMath";
 import { rateAsOf, repaymentAsOf } from "./reminderMath";
 
 const PERIODS_PER_YEAR: Record<RepaymentFrequency, number> = {
@@ -197,22 +203,25 @@ export interface ExtraRepaymentEffect {
 }
 
 /**
- * What an extra repayment does to a loan. Everything else about the loan,
+ * What paying extra, regularly or once, does to a loan. Everything else about the loan,
  * offset and rate changes included, is the same on both sides, so the
- * difference is the extra repayment's alone.
+ * difference is down to the extra money alone.
  */
 export const calculateExtraEffect = (
   input: LoanInput,
   amount: number,
-  frequency: RepaymentFrequency
+  frequency: RepaymentFrequency,
+  oneOff: OneOffPayment = { amount: 0, afterYears: 0 }
 ): ExtraRepaymentEffect | null => {
   if (input.amountBorrowed <= 0 || input.loanLengthYears <= 0) {
     return null;
   }
   const loan = normalizeInput(input);
   const without = calculateLoan(withExtraRepayment(loan, 0, frequency)).activeSchedule.summary;
-  const withIt = calculateLoan(withExtraRepayment(loan, amount, frequency)).activeSchedule
-    .summary;
+  const withIt = calculateWithOneOff(
+    withExtraRepayment(loan, amount, frequency),
+    oneOff
+  ).summary;
   return {
     interestWithout: without.totalInterestPaid,
     interestWith: withIt.totalInterestPaid,

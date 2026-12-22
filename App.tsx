@@ -24,6 +24,7 @@ import {
 
 import { AmortizationGrid } from "./src/components/AmortizationGrid";
 import { BalanceComparisonChart } from "./src/components/BalanceComparisonChart";
+import { FormDialog } from "./src/components/FormDialog";
 import { LiveRepaymentCard } from "./src/components/LiveRepaymentCard";
 import {
   FloatingTabBar,
@@ -31,6 +32,7 @@ import {
 } from "./src/components/FloatingTabBar";
 import { LoanForm } from "./src/components/LoanForm";
 import { LoanStartChooser } from "./src/components/LoanStartChooser";
+import { LoanTypeIcon, LoanTypePicker } from "./src/components/LoanType";
 import { PieBreakdownChart } from "./src/components/PieBreakdownChart";
 import { ScreenHeader } from "./src/components/ScreenHeader";
 import { SwipeBackView } from "./src/components/SwipeBackView";
@@ -39,10 +41,12 @@ import { BorrowingPowerScreen } from "./src/screens/BorrowingPowerScreen";
 import { CompareProfilesScreen } from "./src/screens/CompareProfilesScreen";
 import { ExtraRepaymentScreen } from "./src/screens/ExtraRepaymentScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
+import { PayoffPlanScreen } from "./src/screens/PayoffPlanScreen";
 import { RefinanceScreen } from "./src/screens/RefinanceScreen";
 import { ReminderDetailScreen } from "./src/screens/ReminderDetailScreen";
 import { ReminderEditorScreen } from "./src/screens/ReminderEditorScreen";
 import { RemindersScreen } from "./src/screens/RemindersScreen";
+import { SavingsGoalScreen } from "./src/screens/SavingsGoalScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ToolsScreen, type ToolId } from "./src/screens/ToolsScreen";
 import {
@@ -69,6 +73,7 @@ import { ThemeProvider, useTheme } from "./src/theme/ThemeProvider";
 import { type ThemeColors } from "./src/theme/tokens";
 import {
   type LoanCalculationResult,
+  type LoanCategory,
   type LoanInput,
   type RepaymentFrequency,
   type SavedLoanProfile,
@@ -99,6 +104,7 @@ import {
   formatPercent,
 } from "./src/utils/format";
 import { buildLoansOverview, buildNextRepayments } from "./src/utils/loanOverview";
+import { planCurrencies, planDebts } from "./src/utils/payoffPlan";
 import { buildSavedProfileCardSummary } from "./src/utils/profileSummary";
 import { getAppBuildInfo } from "./src/utils/appInfo";
 import { useAppUpdate } from "./src/updates/useAppUpdate";
@@ -114,6 +120,7 @@ import {
   draftFromSavedProfile,
   refreshTermsFromProfile,
   removeRateChange,
+  repaymentAsOf,
   setReminderStatus,
   undoLastPayment,
 } from "./src/utils/reminderMath";
@@ -130,7 +137,7 @@ import {
 } from "./src/notifications/reminderNotifications";
 
 type TabScreen = "home" | "calculator" | "tools" | "saved";
-type ToolScreen = "basic" | "borrow" | "extra" | "refinance";
+type ToolScreen = Exclude<ToolId, "compare">;
 type AppScreen =
   | TabScreen
   | ToolScreen
@@ -221,10 +228,15 @@ function AppContent() {
   const [loanFormMode, setLoanFormMode] = useState<"chooser" | "form">("chooser");
   const [loanPickerVisible, setLoanPickerVisible] = useState(false);
   const [profileName, setProfileName] = useState(() => t("profiles.defaultName"));
+  // The name offered for a new loan. Picking a type may replace it, but never a
+  // name the user has typed.
+  const suggestedNameRef = useRef(profileName);
+  const [profileCategory, setProfileCategory] = useState<LoanCategory | undefined>();
   const [saveDialogVisible, setSaveDialogVisible] = useState(false);
   const [renameDialogVisible, setRenameDialogVisible] = useState(false);
   const [renameProfileId, setRenameProfileId] = useState<string | null>(null);
   const [renameProfileName, setRenameProfileName] = useState("");
+  const [renameCategory, setRenameCategory] = useState<LoanCategory | undefined>();
   const [lastCalculatedHash, setLastCalculatedHash] = useState("");
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarText, setSnackbarText] = useState("");
@@ -348,7 +360,26 @@ function AppContent() {
     // Saving stores the calculated loan, so bring it level with the form first
     // in case the last edit is still waiting out the auto-calculate delay.
     flushCalculationRef.current();
+    if (selectedProfile) {
+      setProfileCategory(selectedProfile.category);
+    }
     setSaveDialogVisible(true);
+  };
+
+  const suggestName = (category?: LoanCategory) => {
+    const name = uniqueLoanName(
+      t(category ? `loanType.${category}.name` : "profiles.defaultName"),
+      savedProfilesRef.current
+    );
+    suggestedNameRef.current = name;
+    return name;
+  };
+
+  const pickSaveCategory = (category: LoanCategory | undefined) => {
+    setProfileCategory(category);
+    if (!selectedProfileId && profileName === suggestedNameRef.current) {
+      setProfileName(suggestName(category));
+    }
   };
 
   const openSettings = () => {
@@ -689,9 +720,8 @@ function AppContent() {
       resultsYRef.current = null;
     }
     setLastCalculatedHash(loanHash(loan));
-    setProfileName(
-      profile?.name ?? uniqueLoanName(t("profiles.defaultName"), savedProfilesRef.current)
-    );
+    setProfileName(profile?.name ?? suggestName());
+    setProfileCategory(profile?.category);
     setSelectedProfileId(profile?.id ?? null);
     setLoanFormMode("form");
   };
@@ -829,7 +859,7 @@ function AppContent() {
     if (selectedProfileId && !asNew) {
       const updated = savedProfiles.map((profile) =>
         profile.id === selectedProfileId
-          ? { ...profile, name, input, updatedAt: now }
+          ? { ...profile, name, category: profileCategory, input, updatedAt: now }
           : profile
       );
       await persistProfiles(updated);
@@ -856,6 +886,7 @@ function AppContent() {
     const newProfile: SavedLoanProfile = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
+      category: profileCategory,
       input,
       createdAt: now,
       updatedAt: now,
@@ -908,6 +939,7 @@ function AppContent() {
   const openRenameDialog = (profile: SavedLoanProfile) => {
     setRenameProfileId(profile.id);
     setRenameProfileName(profile.name);
+    setRenameCategory(profile.category);
     setRenameDialogVisible(true);
   };
 
@@ -923,12 +955,13 @@ function AppContent() {
     const now = new Date().toISOString();
     const updated = savedProfiles.map((profile) =>
       profile.id === renameProfileId
-        ? { ...profile, name: trimmed, updatedAt: now }
+        ? { ...profile, name: trimmed, category: renameCategory, updatedAt: now }
         : profile
     );
     await persistProfiles(updated);
     if (selectedProfileId === renameProfileId) {
       setProfileName(trimmed);
+      setProfileCategory(renameCategory);
     }
     setRenameDialogVisible(false);
     setRenameProfileId(null);
@@ -1119,6 +1152,16 @@ function AppContent() {
   const tabScreen = isTabScreen(screen) ? screen : null;
   // What the floating bar covers. Pages scroll under it and end clear of it.
   const bottomSpace = tabScreen ? floatingTabBarSpace(insets.bottom) : 0;
+  const needsPlanDebts = screen === "tools" || screen === "payoff";
+  const debtsToPlan = needsPlanDebts
+    ? planDebts(savedProfiles, reminders, todayLocalIso())
+    : [];
+  const unavailableTools: Partial<Record<ToolId, string>> = {
+    ...(savedProfiles.length < 2 ? { compare: t("compare.needTwo") } : {}),
+    ...(planCurrencies(debtsToPlan).length === 0
+      ? { payoff: t("tools.payoff.needTwo") }
+      : {}),
+  };
   const remindersSectionActive =
     screen === "reminders" || screen === "reminder-edit" || screen === "reminder-detail";
 
@@ -1195,6 +1238,7 @@ function AppContent() {
           <HomeScreen
             overview={loansOverview}
             repayments={nextRepayments}
+            profiles={savedProfiles}
             draft={drafts.newLoan}
             firstRun={savedProfiles.length === 0 && drafts.newLoan === null}
             canCompare={savedProfiles.length >= 2}
@@ -1439,7 +1483,7 @@ function AppContent() {
 
         {screen === "tools" ? (
           <ToolsScreen
-            canCompare={savedProfiles.length >= 2}
+            unavailable={unavailableTools}
             onOpen={openTool}
             bottomSpace={bottomSpace}
           />
@@ -1491,6 +1535,18 @@ function AppContent() {
           </SwipeBackView>
         ) : null}
 
+        {screen === "payoff" ? (
+          <SwipeBackView onBack={closeTool}>
+            <PayoffPlanScreen debts={debtsToPlan} onBack={closeTool} />
+          </SwipeBackView>
+        ) : null}
+
+        {screen === "goal" ? (
+          <SwipeBackView onBack={closeTool}>
+            <SavingsGoalScreen currencyCode={defaultCurrencyCode} onBack={closeTool} />
+          </SwipeBackView>
+        ) : null}
+
         {screen === "settings" ? (
           <SwipeBackView onBack={() => setScreen(previousScreenRef.current)}>
             <SettingsScreen
@@ -1519,6 +1575,7 @@ function AppContent() {
           <SwipeBackView onBack={() => setScreen(remindersReturnRef.current)}>
             <RemindersScreen
               reminders={reminders}
+              profiles={savedProfiles}
               showArchived={showArchivedReminders}
               onSelectArchived={setShowArchivedReminders}
               notificationsAvailable={
@@ -1612,9 +1669,22 @@ function AppContent() {
                 Alert.alert(t("profiles.missingTitle"), t("profiles.missingBody"));
                 return;
               }
-              updateReminder(refreshTermsFromProfile(detailReminder, profile)).catch(
-                () => {}
-              );
+              const refreshed = refreshTermsFromProfile(detailReminder, profile);
+              const today = todayLocalIso();
+              const previous = repaymentAsOf(detailReminder, today);
+              const repayment = repaymentAsOf(refreshed, today);
+              updateReminder(refreshed)
+                .then(() =>
+                  showSnackbar(
+                    repayment === previous
+                      ? t("detail.refreshed")
+                      : t("detail.refreshedRepayment", {
+                          amount: formatCurrency(repayment, refreshed.currencyCode),
+                          previous: formatCurrency(previous, refreshed.currencyCode),
+                        })
+                  )
+                )
+                .catch(() => {});
             }}
           />
           </SwipeBackView>
@@ -1719,7 +1789,14 @@ function AppContent() {
                   }}
                 >
                   <View style={styles.savedCardHeader}>
-                    <Text style={styles.savedCardTitle}>{item.name}</Text>
+                    <LoanTypeIcon category={item.category} />
+                    <View style={styles.savedCardHeading}>
+                      <Text style={styles.savedCardTitle}>{item.name}</Text>
+                      <Text style={styles.savedCardMeta}>
+                        {summary.amountLabel} | {summary.termLabel} |{" "}
+                        <Text style={styles.savedCardRate}>{summary.rateLabel}</Text>
+                      </Text>
+                    </View>
                     {compareSelectMode && selected ? (
                       <Text style={styles.savedCardBadge}>
                         {selectedIndex === 0 ? "A" : "B"}
@@ -1730,10 +1807,6 @@ function AppContent() {
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.savedCardMeta}>
-                    {summary.amountLabel} | {summary.termLabel} |{" "}
-                    <Text style={styles.savedCardRate}>{summary.rateLabel}</Text>
-                  </Text>
                   {summary.tags.length > 0 ? (
                     <View
                       style={[
@@ -1775,7 +1848,7 @@ function AppContent() {
                         openRenameDialog(item);
                       }}
                     >
-                      <Text style={styles.secondaryButtonSmallText}>{t("common.rename")}</Text>
+                      <Text style={styles.secondaryButtonSmallText}>{t("common.edit")}</Text>
                     </Pressable>
 
                     <Pressable
@@ -1890,6 +1963,7 @@ function AppContent() {
                           openProfile(profile);
                         }}
                       >
+                        <LoanTypeIcon category={profile.category} size={34} />
                         <View style={styles.loanPickerRowText}>
                           <Text style={styles.loanPickerRowName} numberOfLines={1}>
                             {profile.name}
@@ -1923,87 +1997,77 @@ function AppContent() {
           </Pressable>
         </Modal>
 
-        <Modal
+        <FormDialog
           visible={renameDialogVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setRenameDialogVisible(false)}
+          title={t("profiles.renameTitle")}
+          onClose={() => setRenameDialogVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>{t("profiles.renameTitle")}</Text>
-              <TextInput
-                style={styles.saveProfileInput}
-                value={renameProfileName}
-                onChangeText={setRenameProfileName}
-                placeholder={t("profiles.namePlaceholder")}
-                placeholderTextColor={colors.textMuted}
-              />
-              <View style={styles.topActionRow}>
-                <Pressable
-                  style={styles.primaryButton}
-                  onPress={() => {
-                    saveRenamedProfile().catch(() => {});
-                  }}
-                >
-                  <Text style={styles.primaryButtonText}>{t("profiles.saveName")}</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.secondaryButton}
-                  onPress={() => setRenameDialogVisible(false)}
-                >
-                  <Text style={styles.secondaryButtonText}>{t("common.cancel")}</Text>
-                </Pressable>
-              </View>
-            </View>
+          <TextInput
+            style={styles.saveProfileInput}
+            value={renameProfileName}
+            onChangeText={setRenameProfileName}
+            placeholder={t("profiles.namePlaceholder")}
+            placeholderTextColor={colors.textMuted}
+          />
+          <LoanTypePicker value={renameCategory} onChange={setRenameCategory} />
+          <View style={styles.topActionRow}>
+            <Pressable
+              style={styles.primaryButton}
+              onPress={() => {
+                saveRenamedProfile().catch(() => {});
+              }}
+            >
+              <Text style={styles.primaryButtonText}>{t("profiles.saveName")}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.secondaryButton}
+              onPress={() => setRenameDialogVisible(false)}
+            >
+              <Text style={styles.secondaryButtonText}>{t("common.cancel")}</Text>
+            </Pressable>
           </View>
-        </Modal>
+        </FormDialog>
 
-        <Modal
+        <FormDialog
           visible={saveDialogVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={closeSaveDialog}
+          title={t("profiles.saveTitle")}
+          onClose={closeSaveDialog}
         >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>{t("profiles.saveTitle")}</Text>
-              <TextInput
-                style={styles.saveProfileInput}
-                value={profileName}
-                onChangeText={setProfileName}
-                placeholder={t("profiles.namePlaceholder")}
-                placeholderTextColor={colors.textMuted}
-              />
-              <View style={styles.topActionRow}>
-                <Pressable
-                  style={styles.primaryButton}
-                  onPress={() => {
-                    saveCurrentProfile(false).catch(() => {});
-                  }}
-                >
-                  <Text style={styles.primaryButtonText}>
-                    {selectedProfileId ? t("profiles.saveProfile") : t("common.save")}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={styles.secondaryButton}
-                  onPress={() => {
-                    saveCurrentProfile(true).catch(() => {});
-                  }}
-                >
-                  <Text style={styles.secondaryButtonText}>{t("profiles.saveAsNew")}</Text>
-                </Pressable>
-              </View>
-              <Pressable
-                style={styles.cancelButton}
-                onPress={closeSaveDialog}
-              >
-                <Text style={styles.cancelButtonText}>{t("common.cancel")}</Text>
-              </Pressable>
-            </View>
+          <TextInput
+            style={styles.saveProfileInput}
+            value={profileName}
+            onChangeText={setProfileName}
+            placeholder={t("profiles.namePlaceholder")}
+            placeholderTextColor={colors.textMuted}
+          />
+          <LoanTypePicker value={profileCategory} onChange={pickSaveCategory} />
+          <View style={styles.topActionRow}>
+            <Pressable
+              style={styles.primaryButton}
+              onPress={() => {
+                saveCurrentProfile(false).catch(() => {});
+              }}
+            >
+              <Text style={styles.primaryButtonText}>
+                {selectedProfileId ? t("profiles.saveProfile") : t("common.save")}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.secondaryButton}
+              onPress={() => {
+                saveCurrentProfile(true).catch(() => {});
+              }}
+            >
+              <Text style={styles.secondaryButtonText}>{t("profiles.saveAsNew")}</Text>
+            </Pressable>
           </View>
-        </Modal>
+          <Pressable
+            style={styles.cancelButton}
+            onPress={closeSaveDialog}
+          >
+            <Text style={styles.cancelButtonText}>{t("common.cancel")}</Text>
+          </Pressable>
+        </FormDialog>
 
       </SafeAreaView>
     </GestureHandlerRootView>
@@ -2405,6 +2469,10 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: "center",
       justifyContent: "space-between",
       gap: 8,
+    },
+    savedCardHeading: {
+      flex: 1,
+      minWidth: 0,
     },
     savedCardBadge: {
       color: colors.accentTextDeep,

@@ -96,6 +96,8 @@ interface ToolFieldProps {
   money?: boolean;
   prefix?: string;
   suffix?: string;
+  /** What a blank field counts as, where that is worth showing. */
+  placeholder?: string;
 }
 
 export const ToolField = ({
@@ -105,8 +107,10 @@ export const ToolField = ({
   money = false,
   prefix,
   suffix,
+  placeholder,
 }: ToolFieldProps) => {
   const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel} numberOfLines={1}>
@@ -121,6 +125,8 @@ export const ToolField = ({
             onChange(money ? formatGroupedNumberInput(text, 2) : formatPlainNumberInput(text))
           }
           keyboardType="decimal-pad"
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
           accessibilityLabel={label}
           selectTextOnFocus
         />

@@ -21,7 +21,7 @@ To provide core functionality, the App stores the following data locally on your
 
 - Loan input values (for example: amount borrowed, interest rate and any future rate changes, interest-only period, loan length or start and final repayment dates, fee values, offset savings, and extra repayments)
 - Calculation preferences (for example: currency and repayment options)
-- Saved loan profiles you choose to store in the App
+- Saved loan profiles you choose to store in the App, with the name and loan type (for example: home, car, or solar) you give them
 - Unsaved work: a loan you have started but not saved, and changes to saved loans you have not saved yet, kept until you save or discard them
 - Repayment reminders, payment history, and notification preferences you choose to store in the App, including any interest rate changes, interest-only end date, offset balance, regular offset deposits, regular extra repayments, and balance corrections you enter for a reminder
 - Display settings (for example: theme, language, and date format) and basic calculator history

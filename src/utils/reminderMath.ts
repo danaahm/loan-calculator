@@ -177,6 +177,11 @@ export const draftFromSavedProfile = (
   };
 };
 
+/**
+ * Brings a reminder's terms level with its saved loan. The repayment moves with
+ * the rate and frequency it was worked out from: keeping the old amount beside
+ * a new frequency would track repayments nobody makes.
+ */
 export const refreshTermsFromProfile = (
   reminder: LoanReminder,
   profile: SavedLoanProfile
@@ -185,6 +190,9 @@ export const refreshTermsFromProfile = (
   return {
     ...reminder,
     annualInterestRatePercent: input.annualInterestRatePercent,
+    // Zero means the loan could not be worked out, and would stall the reminder.
+    repaymentAmount:
+      estimatePeriodRepaymentFromProfile(profile) || reminder.repaymentAmount,
     accountFee: input.accountFeeEnabled ? input.accountFee : 0,
     accountFeeFrequency: input.accountFeeFrequency,
     repaymentFrequency: input.repaymentFrequency,

@@ -1,4 +1,5 @@
 import {
+  amountFromCalc,
   applyCalcKey,
   chainText,
   createInitialCalcState,
@@ -127,6 +128,36 @@ describe("recalling a result from the tape", () => {
   it("can start a sum on its own", () => {
     const state = recallCalcValue(createInitialCalcState(), "1291.67");
     expect(press("× 12 =", state).display).toBe("15500.04");
+  });
+});
+
+describe("amountFromCalc", () => {
+  it("finishes the sum on the display", () => {
+    expect(amountFromCalc(press("650000 - 130000"))).toBe(520_000);
+    expect(amountFromCalc(press("650000 - 130000 ="))).toBe(520_000);
+    expect(amountFromCalc(press("650000 - 20 %"))).toBe(520_000);
+  });
+
+  it("ignores an operator with nothing after it", () => {
+    expect(amountFromCalc(press("650000 -"))).toBe(650_000);
+  });
+
+  it("starts from the amount already in the field", () => {
+    const field = recallCalcValue(createInitialCalcState(), "650000");
+    expect(amountFromCalc(field)).toBe(650_000);
+    expect(amountFromCalc(press("+ 25000", field))).toBe(675_000);
+    expect(amountFromCalc(press("9", field))).toBe(9);
+  });
+
+  it("rounds to cents", () => {
+    expect(amountFromCalc(press("1000 ÷ 3"))).toBe(333.33);
+  });
+
+  it("offers nothing that is not an amount above zero", () => {
+    expect(amountFromCalc(createInitialCalcState())).toBeNull();
+    expect(amountFromCalc(press("100 - 250"))).toBeNull();
+    expect(amountFromCalc(press("5 ÷ 0"))).toBeNull();
+    expect(amountFromCalc(press("5 ÷ 0 ="))).toBeNull();
   });
 });
 
