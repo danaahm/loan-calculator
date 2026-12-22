@@ -27,7 +27,7 @@ const PRESETS = {
   "iphone-6.3": { canvas: [1206, 2622], screen: 868, top: 558, bezel: 0.026, corner: 0.14, camera: "island" },
   "ipad-13": { canvas: [2064, 2752], screen: 1440, top: 590, bezel: 0.032, corner: 0.022, camera: null },
   "play-phone": { canvas: [1080, 1920], screen: 800, top: 440, bezel: 0.024, corner: 0.085, camera: "hole" },
-  "play-tablet": { canvas: [1600, 2560], screen: 1130, top: 520, bezel: 0.034, corner: 0.03, camera: null },
+  "play-tablet": { canvas: [1440, 2560], screen: 1130, top: 520, bezel: 0.034, corner: 0.03, camera: null },
 };
 
 const [preset, input, output] = process.argv.slice(2);

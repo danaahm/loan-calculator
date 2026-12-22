@@ -2,7 +2,7 @@
   "expo": {
     "name": "SLC",
     "slug": "loan-calculator",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,8 @@
       "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#149ca3",
-        "foregroundImage": "./assets/icon.png"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false
     },
