@@ -190,8 +190,8 @@ export const CompareProfilesScreen = ({
         style={styles.header}
       />
       <Text style={[styles.hint, { color: colors.textMuted }]}>
-        Highlighted values are lower cost, lower repayment, or an earlier payoff.
-        {sameCurrency ? "" : " Currencies differ, so money totals are not ranked."}
+        {t("compare.hint")}
+        {sameCurrency ? "" : ` ${t("compare.hintCurrencies")}`}
       </Text>
 
       <View style={styles.headerRow}>

@@ -1,6 +1,6 @@
 import { t } from "../i18n/translate";
 import { type RepaymentFrequency } from "../types/loan";
-import { formatDecimal } from "./numberStyle";
+import { formatDecimal, getNumberStyle } from "./numberStyle";
 import {
   formatCurrency as formatWithLibrary,
   getSupportedCurrencies,
@@ -50,46 +50,67 @@ export const getAvailableCurrencies = (): CurrencyOption[] => {
   }
 };
 
+const fractionDigits = new Map<string, number>();
+
+/** How many decimals the currency prints: two for most, none for the yen. */
+const getFractionDigits = (currencyCode: string): number => {
+  let digits = fractionDigits.get(currencyCode);
+  if (digits === undefined) {
+    const [, sample] = formatWithLibrary({ amount: 1.5, code: currencyCode });
+    digits = /\D(\d+)$/.exec(sample)?.[1].length ?? 0;
+    fractionDigits.set(currencyCode, digits);
+  }
+  return digits;
+};
+
+/**
+ * The library writes each currency one fixed way (euros always "1.234,50"),
+ * whoever is reading. The symbol and where it goes are kept; the number is
+ * rewritten the way the phone writes every other number, so an amount never
+ * disagrees with the field it was typed into.
+ */
+const formatMoney = (value: number, currencyCode: string, cents: boolean): string => {
+  const [formatted, numberPart] = formatWithLibrary({
+    amount: value,
+    code: currencyCode,
+  });
+  const { decimal, group } = getNumberStyle();
+  const digits = getFractionDigits(currencyCode);
+  // The sign may stand apart from the number, in front of the symbol.
+  const unsigned = numberPart.replace(/^\D+/, "");
+  const whole = (digits > 0 ? unsigned.slice(0, -(digits + 1)) : unsigned).replace(
+    /(\d)\D(?=\d)/g,
+    (_match, digit: string) => digit + group
+  );
+  const fraction = digits > 0 && cents ? decimal + unsigned.slice(-digits) : "";
+  return (
+    formatted
+      .replace(unsigned, () => whole + fraction)
+      // Keeps the symbol on the same line as its amount.
+      .replace(/\s/g, "\u00A0")
+  );
+};
+
 export const formatCurrency = (value: number, currencyCode: string): string => {
   const safeValue = Number.isFinite(value) ? value : 0;
   try {
-    const [formatted] = formatWithLibrary({
-      amount: safeValue,
-      code: currencyCode,
-    });
-    return formatted;
+    return formatMoney(safeValue, currencyCode, true);
   } catch {
-    return `${currencyCode} ${safeValue.toFixed(2)}`;
+    return `${currencyCode} ${formatDecimal(safeValue, 2)}`;
   }
 };
 
 /**
  * A rounded amount without its cents, for figures shown side by side where the
- * decimals would not fit. The currency's own grouping and symbol are kept: the
- * fraction is cut from the library's output, not rebuilt here.
+ * decimals would not fit.
  */
 export const formatCurrencyWhole = (value: number, currencyCode: string): string => {
-  const rounded = Math.round(Number.isFinite(value) ? value : 0);
-  if (rounded < 0) {
-    // The library writes the sign apart from the number, which hides the cents.
-    return `-${formatCurrencyWhole(-rounded, currencyCode)}`;
-  }
+  // "|| 0" turns a rounded -0 into a plain 0.
+  const rounded = Math.round(Number.isFinite(value) ? value : 0) || 0;
   try {
-    const [formatted, numberPart] = formatWithLibrary({
-      amount: rounded,
-      code: currencyCode,
-    });
-    // How many decimals this currency prints, read off a sample. A currency
-    // with none (the yen) has no separator left to match.
-    const [, sample] = formatWithLibrary({ amount: 1.5, code: currencyCode });
-    const fraction = /\D(\d+)$/.exec(sample);
-    if (!fraction) {
-      return formatted;
-    }
-    const whole = numberPart.slice(0, -(fraction[1].length + 1));
-    return formatted.replace(numberPart, whole);
+    return formatMoney(rounded, currencyCode, false);
   } catch {
-    return `${currencyCode} ${rounded}`;
+    return `${currencyCode} ${formatDecimal(rounded, 0)}`;
   }
 };
 
@@ -98,6 +119,14 @@ export const formatPercent = (value: number): string =>
 
 export const formatFrequencyLabel = (frequency: RepaymentFrequency): string => {
   return t(`frequency.${frequency}`);
+};
+
+/**
+ * The same, for the middle of a line ("$200 monthly"). A text of its own rather
+ * than the label in lower case, which would misspell German nouns.
+ */
+export const formatFrequencyInline = (frequency: RepaymentFrequency): string => {
+  return t(`frequencyInline.${frequency}`);
 };
 
 export const formatYearsAndPeriods = (

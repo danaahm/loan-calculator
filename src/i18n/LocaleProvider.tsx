@@ -12,7 +12,7 @@ import { loadAppSettings, patchAppSettings } from "../storage/localState";
 import { type DateFormatSetting } from "../types/dateFormat";
 import { DEFAULT_APP_SETTINGS } from "../types/settings";
 import { setActiveDateFormat } from "../utils/dateFormat";
-import { detectCurrencyCode, resolveLanguage } from "../utils/locale";
+import { resolveCurrency, resolveLanguage } from "../utils/locale";
 import {
   FALLBACK_LANGUAGE,
   type LanguageCode,
@@ -26,11 +26,13 @@ interface LocaleContextValue {
   languageSetting: LanguageSetting;
   /** Currency a brand-new loan or reminder starts with. Each one can differ. */
   defaultCurrencyCode: string;
+  /** The stored choice; `null` while the currency follows the language. */
+  currencySetting: string | null;
   /** The stored choice, which may be "auto"; dates render in its resolved form. */
   dateFormat: DateFormatSetting;
   t: (key: string, values?: TranslateValues) => string;
   setLanguage: (language: LanguageSetting) => void;
-  setDefaultCurrencyCode: (currencyCode: string) => void;
+  setDefaultCurrencyCode: (currencyCode: string | null) => void;
   setDateFormat: (dateFormat: DateFormatSetting) => void;
   /**
    * Re-reads the stored language, currency and date format. Needed after a restore or a
@@ -50,8 +52,16 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
   const [languageSetting, setLanguageSettingState] = useState<LanguageSetting>(
     DEFAULT_APP_SETTINGS.appLanguage
   );
-  const [defaultCurrencyCode, setDefaultCurrencyState] = useState<string>(
-    detectCurrencyCode()
+  const [currencySetting, setCurrencySettingState] = useState<string | null>(
+    DEFAULT_APP_SETTINGS.defaultCurrencyCode
+  );
+  const defaultCurrencyCode = useMemo(
+    () =>
+      resolveCurrency({
+        defaultCurrencyCode: currencySetting,
+        appLanguage: languageSetting,
+      }),
+    [currencySetting, languageSetting]
   );
   const [dateFormat, setDateFormatState] = useState<DateFormatSetting>(
     DEFAULT_APP_SETTINGS.dateFormat
@@ -61,9 +71,7 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     const settings = await loadAppSettings();
     setLanguageState(setActiveLanguage(resolveLanguage(settings.appLanguage)));
     setLanguageSettingState(settings.appLanguage);
-    // A null code means "not chosen", so fall back to the device region rather
-    // than leaving whatever the previous data happened to use.
-    setDefaultCurrencyState(settings.defaultCurrencyCode ?? detectCurrencyCode());
+    setCurrencySettingState(settings.defaultCurrencyCode);
     setActiveDateFormat(settings.dateFormat);
     setDateFormatState(settings.dateFormat);
   }, []);
@@ -80,8 +88,8 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
     patchAppSettings({ appLanguage: next }).catch(() => {});
   }, []);
 
-  const setDefaultCurrencyCode = useCallback((next: string) => {
-    setDefaultCurrencyState(next);
+  const setDefaultCurrencyCode = useCallback((next: string | null) => {
+    setCurrencySettingState(next);
     patchAppSettings({ defaultCurrencyCode: next }).catch(() => {});
   }, []);
 
@@ -97,6 +105,7 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
       language,
       languageSetting,
       defaultCurrencyCode,
+      currencySetting,
       dateFormat,
       // Re-created per language and date format so consumers re-render.
       t: (key: string, values?: TranslateValues) => t(key, values),
@@ -106,6 +115,7 @@ export const LocaleProvider = ({ children }: { children: ReactNode }) => {
       reloadFromStorage,
     }),
     [
+      currencySetting,
       dateFormat,
       defaultCurrencyCode,
       language,

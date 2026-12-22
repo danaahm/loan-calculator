@@ -229,10 +229,10 @@ const LinkedProfilePicker = ({
                 { color: noneSelected ? colors.accentTextDeep : colors.text },
               ]}
             >
-              None
+              {t("common.none")}
             </Text>
             <Text style={[styles.modalRowHint, { color: colors.textMuted }]}>
-              Clear linked loan fields
+              {t("editor.unlinkHint")}
             </Text>
           </Pressable>
           <FlatList
@@ -287,7 +287,7 @@ const LinkedProfilePicker = ({
             style={[styles.modalClose, { backgroundColor: colors.primary }]}
           >
             <Text style={[styles.modalCloseText, { color: colors.textInverse }]}>
-              Close
+              {t("common.close")}
             </Text>
           </Pressable>
         </ModalPage>

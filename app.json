@@ -51,7 +51,14 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-font",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["en", "es", "fr", "pt-BR", "de"]
+          }
+        }
+      ],
       "expo-sharing",
       "./plugins/with-optional-portrait",
       [

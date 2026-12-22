@@ -30,6 +30,7 @@
     "repaymentRemindersDueNow": "Repayment reminders, a payment is due"
   },
   "app": {
+    "new": "New",
     "newLoan": "New loan",
     "edited": "edited, not saved",
     "notSaved": "not saved",
@@ -55,7 +56,15 @@
   },
   "results": {
     "placeholder": "Your charts and repayment table appear here as soon as the amount borrowed and the loan length are filled in.",
-    "stale": "Finish the loan details above to update these results."
+    "stale": "Finish the loan details above to update these results.",
+    "minimumRepayment": "Minimum Monthly Repayment",
+    "interestOnly": "Interest Only",
+    "principalAndInterest": "Principal + Interest",
+    "excludesLumpSum": "Excludes the final lump sum of {amount}",
+    "offsetNote": "Interest is calculated on the balance minus {amount} offset",
+    "offsetNoteWithDeposits": "Interest is calculated on the balance minus {amount} offset, plus {deposit} {frequency} deposits",
+    "extraMonthly": "Extra Repayment (Monthly)",
+    "totalMonthly": "Total Monthly Payment"
   },
   "repaymentPhases": {
     "title": "Repayment changes (monthly)",
@@ -113,6 +122,13 @@
     "monthly": "Monthly",
     "fortnightly": "Fortnightly",
     "weekly": "Weekly"
+  },
+  "frequencyInline": {
+    "yearly": "yearly",
+    "quarterly": "quarterly",
+    "monthly": "monthly",
+    "fortnightly": "fortnightly",
+    "weekly": "weekly"
   },
   "frequencyPicker": {
     "more": "More",
@@ -475,7 +491,8 @@
     "offsetDeposit": "Regular offset deposit",
     "extraRepayment": "Regular extra repayment",
     "extraRepaymentHint": "Paid on top of each repayment, straight off the loan balance.",
-    "optionalAmountPlaceholder": "0"
+    "optionalAmountPlaceholder": "0",
+    "unlinkHint": "Clear linked loan fields"
   },
   "profiles": {
     "defaultName": "My Loan Profile",
@@ -697,7 +714,9 @@
       "totalFees": "Total fees",
       "payoff": "Payoff",
       "extraSavings": "Extra savings"
-    }
+    },
+    "hint": "Highlighted values are lower cost, lower repayment, or an earlier payoff.",
+    "hintCurrencies": "Currencies differ, so money totals are not ranked."
   },
   "basicCalc": {
     "error": "Error",
@@ -751,7 +770,7 @@
     "defaultCurrency": "Default currency",
     "defaultCurrencyHint": "Used for new loans and reminders. Each one can still use its own currency.",
     "selectDefaultCurrency": "Select default currency",
-    "currencyAuto": "{code} (from your region)",
+    "currencyAuto": "Match my language",
     "reminders": "Repayment reminders",
     "remindersHint": "Your phone will show the reminder at the time you chose, even if you have not opened this app.",
     "reminderNotifications": "Reminder notifications",

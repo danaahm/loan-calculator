@@ -100,7 +100,7 @@ import {
 } from "./src/utils/loanMath";
 import {
   formatCurrency,
-  formatFrequencyLabel,
+  formatFrequencyInline,
   formatLoanLengthLabel,
   formatPercent,
 } from "./src/utils/format";
@@ -125,7 +125,7 @@ import {
   setReminderStatus,
   undoLastPayment,
 } from "./src/utils/reminderMath";
-import { detectCurrencyCode, resolveLanguage } from "./src/utils/locale";
+import { detectCurrencyCode, resolveCurrency, resolveLanguage } from "./src/utils/locale";
 import {
   dismissDeliveredReminderNotifications,
   getOsPermissionStatus,
@@ -517,7 +517,7 @@ function AppContent() {
     showOnForm(
       null,
       restored.newLoan ??
-        emptyInput(loadedSettings.defaultCurrencyCode ?? detectCurrencyCode())
+        emptyInput(resolveCurrency(loadedSettings))
     );
     // A draft means work in progress: skip straight past the chooser.
     setLoanFormMode(restored.newLoan ? "form" : "chooser");
@@ -739,6 +739,24 @@ function AppContent() {
     setSelectedProfileId(profile?.id ?? null);
     setLoanFormMode("form");
   };
+
+  // A form nobody has filled in yet takes on a newly chosen currency. Anything
+  // with figures in it keeps its own.
+  useEffect(() => {
+    if (
+      loadingState ||
+      selectedProfileId !== null ||
+      !isBlankLoan(draftInput) ||
+      draftInput.currencyCode === defaultCurrencyCode
+    ) {
+      return;
+    }
+    const value = { ...draftInput, currencyCode: defaultCurrencyCode };
+    setInput(value);
+    setFormSeed(value);
+    setDraftInput(value);
+    setLastCalculatedHash(loanHash(value));
+  }, [defaultCurrencyCode]);
 
   /** Opens a saved loan, with any changes to it that were never saved. */
   const openProfile = (profile: SavedLoanProfile) => {
@@ -1195,7 +1213,12 @@ function AppContent() {
           <View style={styles.headerRow}>
             <View style={styles.brandRow}>
               <Image source={require("./assets/loan-calculator.png")} style={styles.logo} />
-              <Text style={styles.heading} numberOfLines={1}>
+              <Text
+                style={styles.heading}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 Simple Loan Calculator
               </Text>
             </View>
@@ -1346,7 +1369,8 @@ function AppContent() {
                 onPress={() => requestNewLoan()}
               >
                 <Ionicons name="add" size={16} color={colors.accentTextStrong} />
-                <Text style={styles.newLoanButtonText}>{t("app.newLoan")}</Text>
+                {/* One word: a longer one squeezes the loan's name out of the row. */}
+                <Text style={styles.newLoanButtonText}>{t("app.new")}</Text>
               </Pressable>
             </View>
             {hasUnsavedWork ? (
@@ -1402,35 +1426,45 @@ function AppContent() {
               >
                 <View style={styles.minimumRepaymentCard}>
                   <Text style={styles.minimumRepaymentTitle}>
-                    Minimum Monthly Repayment
+                    {t("results.minimumRepayment")}
                   </Text>
                   <Text style={styles.minimumRepaymentSubtitle}>
                     {result.repaymentPhases[0]?.interestOnly
-                      ? "Interest Only"
-                      : "Principal + Interest"}
+                      ? t("results.interestOnly")
+                      : t("results.principalAndInterest")}
                   </Text>
                   <Text style={styles.minimumRepaymentValue}>
                     {formatCurrency(minimumMonthlyRepayment, input.currencyCode)}
                   </Text>
                   {input.lumpSum.enabled ? (
                     <Text style={styles.minimumRepaymentNote}>
-                      Excludes the final lump sum of{" "}
-                      {formatCurrency(input.lumpSum.amount, input.currencyCode)}
+                      {t("results.excludesLumpSum", {
+                        amount: formatCurrency(input.lumpSum.amount, input.currencyCode),
+                      })}
                     </Text>
                   ) : null}
                   {input.offsetSavings.enabled ? (
                     <Text style={styles.minimumRepaymentNote}>
-                      Interest is calculated on the balance minus{" "}
-                      {formatCurrency(input.offsetSavings.amount, input.currencyCode)}{" "}
-                      offset
                       {input.offsetSavings.contribution?.enabled
-                        ? `, plus ${formatCurrency(
-                            input.offsetSavings.contribution.amount,
-                            input.currencyCode
-                          )} ${formatFrequencyLabel(
-                            input.offsetSavings.contribution.frequency
-                          ).toLowerCase()} deposits`
-                        : ""}
+                        ? t("results.offsetNoteWithDeposits", {
+                            amount: formatCurrency(
+                              input.offsetSavings.amount,
+                              input.currencyCode
+                            ),
+                            deposit: formatCurrency(
+                              input.offsetSavings.contribution.amount,
+                              input.currencyCode
+                            ),
+                            frequency: formatFrequencyInline(
+                              input.offsetSavings.contribution.frequency
+                            ),
+                          })
+                        : t("results.offsetNote", {
+                            amount: formatCurrency(
+                              input.offsetSavings.amount,
+                              input.currencyCode
+                            ),
+                          })}
                     </Text>
                   ) : null}
                   {repaymentPhaseRows.length > 0 ? (
@@ -1452,7 +1486,7 @@ function AppContent() {
                     <View style={styles.monthlyBreakdownWrap}>
                       <View style={styles.monthlyBreakdownRow}>
                         <Text style={styles.monthlyBreakdownLabel}>
-                          Extra Repayment (Monthly)
+                          {t("results.extraMonthly")}
                         </Text>
                         <Text style={styles.monthlyBreakdownValue}>
                           {formatCurrency(extraMonthlyRepayment, input.currencyCode)}
@@ -1460,7 +1494,7 @@ function AppContent() {
                       </View>
                       <View style={[styles.monthlyBreakdownRow, styles.monthlyBreakdownTotalRow]}>
                         <Text style={styles.monthlyBreakdownTotalLabel}>
-                          Total Monthly Payment
+                          {t("results.totalMonthly")}
                         </Text>
                         <Text style={styles.monthlyBreakdownTotalValue}>
                           {formatCurrency(totalMonthlyPayment, input.currencyCode)}

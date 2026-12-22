@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { useTranslation } from "../i18n/LocaleProvider";
+import { useLocale } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
 import { type LoanInput } from "../types/loan";
@@ -26,7 +26,7 @@ import {
 } from "../utils/lendingRules";
 import { emptyInput } from "../utils/loanDrafts";
 import { type LoansOverview } from "../utils/loanOverview";
-import { detectRegionCode } from "../utils/locale";
+import { homeRegion } from "../utils/locale";
 import {
   formatGroupedNumberValueOrBlank,
   formatNumberForInput,
@@ -62,11 +62,11 @@ export const IncomeBorrowing = ({
   onStartLoan,
 }: IncomeBorrowingProps) => {
   const { colors } = useTheme();
-  const t = useTranslation();
+  const { t, languageSetting } = useLocale();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [country, setCountry] = useState(() =>
-    startingCountry(detectRegionCode(), appCurrency)
+    startingCountry(homeRegion(languageSetting), appCurrency)
   );
   const rule = lendingRuleFor(country);
   const currencyCode = rule.currencyCode ?? appCurrency;

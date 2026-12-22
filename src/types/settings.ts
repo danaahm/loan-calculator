@@ -15,7 +15,7 @@ export interface AppSettings {
   /**
    * Currency a brand-new loan or reminder starts with. Existing ones keep the
    * currency they were saved with, so a user can hold loans in several.
-   * `null` means the user has not chosen, so the device region decides.
+   * `null` means the user has not chosen, so it follows the app's language.
    */
   defaultCurrencyCode: string | null;
   reminderNotificationsEnabled: boolean;

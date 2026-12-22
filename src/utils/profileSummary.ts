@@ -2,6 +2,7 @@ import { t } from "../i18n/translate";
 import { type LoanInput, type SavedLoanProfile } from "../types/loan";
 import {
   formatCurrency,
+  formatFrequencyInline,
   formatFrequencyLabel,
   formatLoanLengthLabel,
   formatPercent,
@@ -31,7 +32,7 @@ const extraRepaymentTag = (input: LoanInput): string | null => {
 
   const label = t("profileTag.extra", {
     amount: formatCurrency(input.extraRepayment.amount, input.currencyCode),
-    frequency: formatFrequencyLabel(input.extraRepayment.frequency).toLowerCase(),
+    frequency: formatFrequencyInline(input.extraRepayment.frequency),
   });
 
   if (input.extraRepayment.startAfterValue <= 0) {
@@ -86,10 +87,13 @@ const offsetTag = (input: LoanInput): string | null => {
     input.offsetSavings.contribution.amount > 0
   ) {
     parts.push(
-      `+${formatCurrency(
-        input.offsetSavings.contribution.amount,
-        input.currencyCode
-      )} ${formatFrequencyLabel(input.offsetSavings.contribution.frequency).toLowerCase()}`
+      t("compare.offsetContribution", {
+        amount: formatCurrency(
+          input.offsetSavings.contribution.amount,
+          input.currencyCode
+        ),
+        frequency: formatFrequencyInline(input.offsetSavings.contribution.frequency),
+      })
     );
   }
 
@@ -104,7 +108,7 @@ const accountFeeTag = (input: LoanInput): string | null => {
   }
   return t("profileTag.fee", {
     amount: formatCurrency(input.accountFee, input.currencyCode),
-    frequency: formatFrequencyLabel(input.accountFeeFrequency).toLowerCase(),
+    frequency: formatFrequencyInline(input.accountFeeFrequency),
   });
 };
 

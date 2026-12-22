@@ -1,5 +1,9 @@
 import { localizeNumbers } from "../utils/numberStyle";
+import de from "./locales/de.json";
 import en from "./locales/en.json";
+import es from "./locales/es.json";
+import fr from "./locales/fr.json";
+import pt from "./locales/pt.json";
 import {
   FALLBACK_LANGUAGE,
   isSupportedLanguage,
@@ -12,9 +16,16 @@ export type Catalogue = { [key: string]: CatalogueNode };
 /**
  * Catalogues are bundled, not fetched: the app must be able to render its own
  * UI offline and on first launch, before any storage read has resolved.
+ *
+ * Numbers inside them are written the English way ("10,000", "6.25") in every
+ * language; `t` rewrites them to match the phone.
  */
-const CATALOGUES: Record<LanguageCode, Catalogue> = {
+export const CATALOGUES: Record<LanguageCode, Catalogue> = {
   en: en as Catalogue,
+  es: es as Catalogue,
+  fr: fr as Catalogue,
+  pt: pt as Catalogue,
+  de: de as Catalogue,
 };
 
 /**

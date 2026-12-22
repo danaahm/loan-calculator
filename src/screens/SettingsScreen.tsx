@@ -115,6 +115,7 @@ export const SettingsScreen = ({
     languageSetting,
     setLanguage,
     defaultCurrencyCode,
+    currencySetting,
     setDefaultCurrencyCode,
     dateFormat,
     setDateFormat,
@@ -350,10 +351,15 @@ export const SettingsScreen = ({
           >
             <View style={styles.optionCopy}>
               <Text style={[styles.optionTitle, { color: colors.text }]}>
-                {selectedCurrency
-                  ? selectedCurrency.label
-                  : t("settings.currencyAuto", { code: defaultCurrencyCode })}
+                {currencySetting === null
+                  ? t("settings.currencyAuto")
+                  : selectedCurrency?.label ?? defaultCurrencyCode}
               </Text>
+              {currencySetting === null ? (
+                <Text style={[styles.optionHint, { color: colors.textMuted }]}>
+                  {selectedCurrency?.label ?? defaultCurrencyCode}
+                </Text>
+              ) : null}
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
           </Pressable>
@@ -723,6 +729,22 @@ export const SettingsScreen = ({
             <FlatList
               data={filteredCurrencies}
               keyExtractor={(item) => item.code}
+              ListHeaderComponent={
+                currencySearch.trim() ? undefined : (
+                  <Pressable
+                    style={[styles.currencyRow, { borderBottomColor: colors.border }]}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setDefaultCurrencyCode(null);
+                      setCurrencyModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.currencyRowCode, { color: colors.accentTextStrong }]}>
+                      {t("settings.currencyAuto")}
+                    </Text>
+                  </Pressable>
+                )
+              }
               renderItem={({ item }) => (
                 <Pressable
                   style={[styles.currencyRow, { borderBottomColor: colors.border }]}

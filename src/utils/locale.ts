@@ -177,3 +177,49 @@ export const detectLanguageCode = (): LanguageCode => {
 
 export const resolveLanguage = (setting: LanguageSetting): LanguageCode =>
   setting === "auto" ? detectLanguageCode() : setting;
+
+/**
+ * Where each language is widely spoken, its main country first. English is left
+ * out on purpose: people all over read apps in it, so it says nothing about the
+ * money they use.
+ */
+const LANGUAGE_REGIONS: Partial<Record<LanguageCode, string[]>> = {
+  es: [
+    "ES", "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "GQ", "GT", "HN",
+    "MX", "NI", "PA", "PE", "PR", "PY", "SV", "US", "UY", "VE",
+  ],
+  fr: [
+    "FR", "BE", "BF", "BJ", "CA", "CD", "CG", "CH", "CI", "CM", "DZ", "GA",
+    "HT", "LU", "MA", "MC", "MG", "ML", "NC", "NE", "PF", "RE", "SN", "TG", "TN",
+  ],
+  pt: ["BR", "AO", "CV", "MO", "MZ", "PT", "TL"],
+  de: ["DE", "AT", "BE", "CH", "LI", "LU"],
+};
+
+/**
+ * The country a language setting points to. The phone's own, unless someone
+ * chose a language that is not spoken there: French on a Canadian phone stays
+ * in Canada, French on an Australian one goes to France.
+ */
+export const homeRegion = (setting: LanguageSetting): string | null => {
+  const region = detectRegionCode();
+  if (setting === "auto" || setting === detectLanguageCode()) {
+    return region;
+  }
+  const regions = LANGUAGE_REGIONS[setting];
+  return !regions || (region && regions.includes(region)) ? region : regions[0];
+};
+
+/** The currency new loans start in: the one chosen, or the language's own. */
+export const resolveCurrency = (settings: {
+  defaultCurrencyCode: string | null;
+  appLanguage: LanguageSetting;
+}): string => {
+  if (settings.defaultCurrencyCode) {
+    return settings.defaultCurrencyCode;
+  }
+  const home = homeRegion(settings.appLanguage);
+  return home && home !== detectRegionCode()
+    ? REGION_CURRENCY[home] ?? detectCurrencyCode()
+    : detectCurrencyCode();
+};
