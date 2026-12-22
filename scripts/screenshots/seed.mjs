@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Prints an iOS AsyncStorage manifest holding the sample data the App Store
- * screenshots are taken with: a home loan with an offset and extra
- * repayments on the calculator, three saved loans to compare, two repayment
+ * screenshots are taken with: three saved loans to compare, the first a home
+ * loan with an offset and extra repayments, two repayment
  * reminders with some payment history, and a little calculator history.
  *
  *   node scripts/screenshots/seed.mjs > <storage dir>/manifest.json
@@ -216,7 +216,6 @@ const basicHistory = [
 
 // AsyncStorage's manifest maps each key to its stored string.
 const manifest = {
-  "loan-calculator-input-v1": familyHome,
   "loan-calculator-saved-profiles-v1": profiles,
   "loan-calculator-settings-v1": settings,
   "loan-calculator-basic-history-v1": basicHistory,

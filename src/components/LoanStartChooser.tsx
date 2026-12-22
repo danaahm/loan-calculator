@@ -11,12 +11,14 @@ interface LoanStartChooserProps {
   savedProfiles: SavedLoanProfile[];
   onCreateNew: () => void;
   onSelectProfile: (profile: SavedLoanProfile) => void;
+  bottomSpace: number;
 }
 
 export const LoanStartChooser = ({
   savedProfiles,
   onCreateNew,
   onSelectProfile,
+  bottomSpace,
 }: LoanStartChooserProps) => {
   const { colors } = useTheme();
   const t = useTranslation();
@@ -26,7 +28,7 @@ export const LoanStartChooser = ({
   return (
     <ScrollView
       style={[styles.page, { backgroundColor: colors.page }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + 24 }]}
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.heading, { color: colors.text }]}>{t("loanStart.heading")}</Text>
@@ -107,7 +109,6 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 24,
   },
   heading: {
     fontSize: 20,

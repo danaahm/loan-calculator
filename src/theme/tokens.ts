@@ -68,6 +68,11 @@ export type ThemeColors = {
   /** Track and selected segment of a one-line option picker. */
   segmentTrack: string;
   segmentThumb: string;
+  /** The floating tab bar: see-through where a blur is drawn, solid elsewhere. */
+  glass: string;
+  glassSolid: string;
+  glassBorder: string;
+  glassShadow: string;
 };
 
 export const lightColors: ThemeColors = {
@@ -133,6 +138,10 @@ export const lightColors: ThemeColors = {
   heroPillBorder: "rgba(255,255,255,0.45)",
   segmentTrack: "#eef1f6",
   segmentThumb: "#ffffff",
+  glass: "rgba(255,255,255,0.72)",
+  glassSolid: "rgba(255,255,255,0.97)",
+  glassBorder: "rgba(15,23,42,0.10)",
+  glassShadow: "rgba(15,23,42,0.18)",
 };
 
 export const darkColors: ThemeColors = {
@@ -198,4 +207,8 @@ export const darkColors: ThemeColors = {
   heroPillBorder: "rgba(255,255,255,0.4)",
   segmentTrack: "#0f172a",
   segmentThumb: "#334155",
+  glass: "rgba(30,41,59,0.72)",
+  glassSolid: "rgba(30,41,59,0.97)",
+  glassBorder: "rgba(226,232,240,0.16)",
+  glassShadow: "rgba(0,0,0,0.5)",
 };

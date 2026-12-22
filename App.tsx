@@ -25,17 +25,26 @@ import {
 import { AmortizationGrid } from "./src/components/AmortizationGrid";
 import { BalanceComparisonChart } from "./src/components/BalanceComparisonChart";
 import { LiveRepaymentCard } from "./src/components/LiveRepaymentCard";
+import {
+  FloatingTabBar,
+  floatingTabBarSpace,
+} from "./src/components/FloatingTabBar";
 import { LoanForm } from "./src/components/LoanForm";
 import { LoanStartChooser } from "./src/components/LoanStartChooser";
 import { PieBreakdownChart } from "./src/components/PieBreakdownChart";
+import { ScreenHeader } from "./src/components/ScreenHeader";
 import { SwipeBackView } from "./src/components/SwipeBackView";
 import { BasicCalculatorScreen } from "./src/screens/BasicCalculatorScreen";
+import { BorrowingPowerScreen } from "./src/screens/BorrowingPowerScreen";
 import { CompareProfilesScreen } from "./src/screens/CompareProfilesScreen";
+import { ExtraRepaymentScreen } from "./src/screens/ExtraRepaymentScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
+import { RefinanceScreen } from "./src/screens/RefinanceScreen";
 import { ReminderDetailScreen } from "./src/screens/ReminderDetailScreen";
 import { ReminderEditorScreen } from "./src/screens/ReminderEditorScreen";
 import { RemindersScreen } from "./src/screens/RemindersScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { ToolsScreen, type ToolId } from "./src/screens/ToolsScreen";
 import {
   clearLoanInput,
   loadAppSettings,
@@ -89,6 +98,7 @@ import {
   formatLoanLengthLabel,
   formatPercent,
 } from "./src/utils/format";
+import { buildLoansOverview, buildNextRepayments } from "./src/utils/loanOverview";
 import { buildSavedProfileCardSummary } from "./src/utils/profileSummary";
 import { getAppBuildInfo } from "./src/utils/appInfo";
 import { useAppUpdate } from "./src/updates/useAppUpdate";
@@ -99,7 +109,6 @@ import {
   addRateChange,
   applyBalanceCorrection,
   applyExtraPayment,
-  buildUpcomingRepayments,
   catchUpReminders,
   createEmptyReminder,
   draftFromSavedProfile,
@@ -120,9 +129,11 @@ import {
   type OsPermissionStatus,
 } from "./src/notifications/reminderNotifications";
 
-type TabScreen = "home" | "calculator" | "basic" | "saved";
+type TabScreen = "home" | "calculator" | "tools" | "saved";
+type ToolScreen = "basic" | "borrow" | "extra" | "refinance";
 type AppScreen =
   | TabScreen
+  | ToolScreen
   | "settings"
   | "reminders"
   | "reminder-edit"
@@ -142,7 +153,7 @@ const NAV_TABS: {
 }[] = [
   { id: "home", labelKey: "tabs.home", icon: "home-outline", iconActive: "home" },
   { id: "calculator", labelKey: "tabs.loan", icon: "cash-outline", iconActive: "cash" },
-  { id: "basic", labelKey: "tabs.calc", icon: "calculator-outline", iconActive: "calculator" },
+  { id: "tools", labelKey: "tabs.tools", icon: "grid-outline", iconActive: "grid" },
   {
     id: "saved",
     labelKey: "tabs.saved",
@@ -309,10 +320,11 @@ function AppContent() {
     activeReminders.map((item) => item.nextPaymentDate),
     dueThresholds
   );
-  // Projecting cycles simulates payments per reminder, so keep it memoized.
-  const upcomingRepayments = useMemo(
-    () => buildUpcomingRepayments(reminders, 3),
-    [reminders]
+  // Both simulate loans to get their figures, so keep them memoized.
+  const nextRepayments = useMemo(() => buildNextRepayments(reminders), [reminders]);
+  const loansOverview = useMemo(
+    () => buildLoansOverview(reminders, savedProfiles),
+    [reminders, savedProfiles]
   );
   const detailReminder =
     reminders.find((item) => item.id === detailReminderId) ?? null;
@@ -347,7 +359,7 @@ function AppContent() {
   };
 
   const isTabScreen = (value: AppScreen): value is TabScreen =>
-    value === "home" || value === "calculator" || value === "basic" || value === "saved";
+    NAV_TABS.some((tab) => tab.id === value);
 
   const openReminders = () => {
     if (screen === "reminders") {
@@ -693,9 +705,20 @@ function AppContent() {
     setScreen("calculator");
   };
 
-  const startNewLoan = () => {
-    applyDrafts(clearDraft(draftsRef.current, null));
-    showOnForm(null, emptyInput(defaultCurrencyCode));
+  const startNewLoan = (value: LoanInput = emptyInput(defaultCurrencyCode)) => {
+    if (selectedProfileId !== null) {
+      keepFormDraftRef.current();
+    }
+    applyDrafts(keepDraft(draftsRef.current, null, value));
+    showOnForm(null, value);
+    setScreen("calculator");
+  };
+
+  /** Puts changed figures on a saved loan as an unsaved edit, and opens it. */
+  const editProfileWith = (profile: SavedLoanProfile, value: LoanInput) => {
+    keepFormDraftRef.current();
+    applyDrafts(keepDraft(draftsRef.current, profile, value));
+    showOnForm(profile, value);
     setScreen("calculator");
   };
 
@@ -734,14 +757,16 @@ function AppContent() {
    * Opening a saved loan never costs the user anything, so it never asks.
    * There is one slot for a new loan though, so starting another asks first.
    */
-  const requestNewLoan = () => {
+  const requestNewLoan = (value?: LoanInput) => {
+    const start = () => startNewLoan(value);
     keepFormDraftRef.current();
     const existing = draftsRef.current.newLoan;
     if (!existing) {
-      startNewLoan();
+      start();
       return;
     }
-    const onForm = selectedProfileId === null && loanFormMode === "form";
+    const onForm =
+      screen === "calculator" && selectedProfileId === null && loanFormMode === "form";
     const body =
       existing.amountBorrowed > 0
         ? t("drafts.startBody", {
@@ -751,7 +776,7 @@ function AppContent() {
     // Android shows three buttons at most.
     Alert.alert(t("drafts.startTitle"), body, [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("drafts.replace"), style: "destructive", onPress: startNewLoan },
+      { text: t("drafts.replace"), style: "destructive", onPress: start },
       ...(!onForm
         ? [{ text: t("drafts.resume"), onPress: resumeNewLoan }]
         : canSaveLoan
@@ -759,7 +784,7 @@ function AppContent() {
               {
                 text: t("drafts.saveFirst"),
                 onPress: () => {
-                  afterSaveRef.current = startNewLoan;
+                  afterSaveRef.current = start;
                   openSaveDialog();
                 },
               },
@@ -952,6 +977,19 @@ function AppContent() {
     });
   };
 
+  // A tool goes back to wherever it was opened from: Home or the Tools tab.
+  const toolReturnRef = useRef<TabScreen>("tools");
+  const openTool = (tool: ToolId) => {
+    if (tool === "compare") {
+      setCompareSelectMode(true);
+      setScreen("saved");
+      return;
+    }
+    toolReturnRef.current = isTabScreen(screen) ? screen : "tools";
+    setScreen(tool);
+  };
+  const closeTool = () => setScreen(toolReturnRef.current);
+
   const openCompareScreen = () => {
     if (compareSelection.length !== 2) {
       return;
@@ -1078,12 +1116,9 @@ function AppContent() {
     patchAppSettings({ liveRepaymentCollapsed }).catch(() => {});
   };
 
-  const overlayScreen =
-    screen === "settings" ||
-    screen === "reminders" ||
-    screen === "reminder-edit" ||
-    screen === "reminder-detail" ||
-    screen === "compare";
+  const tabScreen = isTabScreen(screen) ? screen : null;
+  // What the floating bar covers. Pages scroll under it and end clear of it.
+  const bottomSpace = tabScreen ? floatingTabBarSpace(insets.bottom) : 0;
   const remindersSectionActive =
     screen === "reminders" || screen === "reminder-edit" || screen === "reminder-detail";
 
@@ -1158,15 +1193,17 @@ function AppContent() {
         <View style={styles.screenBody}>
         {screen === "home" ? (
           <HomeScreen
-            upcoming={upcomingRepayments}
-            activeReminderCount={activeReminders.length}
-            input={input}
-            result={result}
-            minimumMonthlyRepayment={minimumMonthlyRepayment}
-            savedProfileCount={savedProfiles.length}
-            onOpenCalculator={() => setScreen("calculator")}
-            onOpenBasic={() => setScreen("basic")}
-            onOpenSaved={() => setScreen("saved")}
+            overview={loansOverview}
+            repayments={nextRepayments}
+            draft={drafts.newLoan}
+            firstRun={savedProfiles.length === 0 && drafts.newLoan === null}
+            canCompare={savedProfiles.length >= 2}
+            bottomSpace={bottomSpace}
+            onNewLoan={() => requestNewLoan()}
+            onCompare={() => openTool("compare")}
+            onExtraRepayment={() => openTool("extra")}
+            onBorrowingPower={() => openTool("borrow")}
+            onResumeDraft={resumeNewLoan}
             onOpenReminders={openReminders}
             onOpenReminder={(reminder) => openReminderDetail(reminder, "home")}
           />
@@ -1174,8 +1211,9 @@ function AppContent() {
 
         {screen === "calculator" && loanFormMode === "chooser" ? (
           <LoanStartChooser
+            bottomSpace={bottomSpace}
             savedProfiles={savedProfiles}
-            onCreateNew={startNewLoan}
+            onCreateNew={() => startNewLoan()}
             onSelectProfile={openProfile}
           />
         ) : null}
@@ -1184,7 +1222,10 @@ function AppContent() {
           <ScrollView
             ref={calculatorScrollRef}
             style={styles.screenBody}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: bottomSpace + 24 },
+            ]}
             showsVerticalScrollIndicator={false}
             nestedScrollEnabled
             // The live repayment card (the second child) stays pinned to the
@@ -1244,7 +1285,7 @@ function AppContent() {
                 style={styles.newLoanButton}
                 accessibilityRole="button"
                 accessibilityLabel={t("app.newLoan")}
-                onPress={requestNewLoan}
+                onPress={() => requestNewLoan()}
               >
                 <Ionicons name="add" size={16} color={colors.accentTextStrong} />
                 <Text style={styles.newLoanButtonText}>{t("app.newLoan")}</Text>
@@ -1396,7 +1437,59 @@ function AppContent() {
           </ScrollView>
         ) : null}
 
-        {screen === "basic" ? <BasicCalculatorScreen /> : null}
+        {screen === "tools" ? (
+          <ToolsScreen
+            canCompare={savedProfiles.length >= 2}
+            onOpen={openTool}
+            bottomSpace={bottomSpace}
+          />
+        ) : null}
+
+        {screen === "basic" ? (
+          <SwipeBackView onBack={closeTool}>
+            <ScreenHeader
+              title={t("tools.basic.title")}
+              onBack={closeTool}
+              style={styles.toolHeader}
+            />
+            <View style={[styles.screenBody, { paddingBottom: insets.bottom }]}>
+              <BasicCalculatorScreen />
+            </View>
+          </SwipeBackView>
+        ) : null}
+
+        {screen === "borrow" ? (
+          <SwipeBackView onBack={closeTool}>
+            <BorrowingPowerScreen
+              currencyCode={defaultCurrencyCode}
+              onBack={closeTool}
+              onStartLoan={requestNewLoan}
+            />
+          </SwipeBackView>
+        ) : null}
+
+        {screen === "extra" ? (
+          <SwipeBackView onBack={closeTool}>
+            <ExtraRepaymentScreen
+              profiles={savedProfiles}
+              currencyCode={defaultCurrencyCode}
+              onBack={closeTool}
+              onApply={editProfileWith}
+              onStartLoan={requestNewLoan}
+            />
+          </SwipeBackView>
+        ) : null}
+
+        {screen === "refinance" ? (
+          <SwipeBackView onBack={closeTool}>
+            <RefinanceScreen
+              profiles={savedProfiles}
+              reminders={reminders}
+              currencyCode={defaultCurrencyCode}
+              onBack={closeTool}
+            />
+          </SwipeBackView>
+        ) : null}
 
         {screen === "settings" ? (
           <SwipeBackView onBack={() => setScreen(previousScreenRef.current)}>
@@ -1598,7 +1691,7 @@ function AppContent() {
               data={savedProfiles}
               keyExtractor={(item) => item.id}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.savedListWrap}
+              contentContainerStyle={{ paddingBottom: bottomSpace + 24 }}
               ListEmptyComponent={
                 <Text style={styles.emptyText}>{t("profiles.empty")}</Text>
               }
@@ -1711,48 +1804,30 @@ function AppContent() {
         ) : null}
 
         {snackbarVisible ? (
-          <View style={styles.snackbarWrap}>
+          <View style={[styles.snackbarWrap, { bottom: bottomSpace + 12 }]}>
             <Text style={styles.snackbarText}>{snackbarText}</Text>
           </View>
         ) : readyToRestart && !updateBannerDismissed ? (
           <UpdateReadyBanner
+            bottom={bottomSpace + 12}
             onRestart={restartToUpdate}
             onLater={() => setUpdateBannerDismissed(true)}
           />
         ) : null}
         </View>
 
-        {!overlayScreen ? (
-          <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-            {NAV_TABS.map((tab) => {
-              const active = screen === tab.id;
-              return (
-                <Pressable
-                  key={tab.id}
-                  style={[styles.bottomNavButton, active && styles.bottomNavButtonActive]}
-                  onPress={() => {
-                    if (tab.id !== "saved") {
-                      exitCompareSelectMode();
-                    }
-                    setScreen(tab.id);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(tab.labelKey)}
-                >
-                  <Ionicons
-                    name={active ? tab.iconActive : tab.icon}
-                    size={20}
-                    color={active ? colors.accentTextStrong : colors.textSecondary}
-                  />
-                  <Text
-                    style={[styles.bottomNavText, active && styles.bottomNavTextActive]}
-                  >
-                    {t(tab.labelKey)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        {tabScreen ? (
+          <FloatingTabBar
+            tabs={NAV_TABS.map(({ labelKey, ...tab }) => ({ ...tab, label: t(labelKey) }))}
+            active={tabScreen}
+            bottomInset={insets.bottom}
+            onSelect={(tab) => {
+              if (tab !== "saved") {
+                exitCompareSelectMode();
+              }
+              setScreen(tab);
+            }}
+          />
         ) : null}
 
         <Modal
@@ -1952,7 +2027,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       padding: 16,
-      paddingBottom: 24,
     },
     activeLoanRow: {
       flexDirection: "row",
@@ -2099,9 +2173,14 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: "600",
       color: colors.textMuted,
     },
+    // No bottom padding: the list scrolls under the floating tab bar.
     pageContent: {
       flex: 1,
-      padding: 16,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+    },
+    toolHeader: {
+      paddingHorizontal: 16,
     },
     stickyHeader: {
       marginHorizontal: 0,
@@ -2163,38 +2242,6 @@ const createStyles = (colors: ThemeColors) =>
     },
     resultsStale: {
       opacity: 0.4,
-    },
-    bottomNav: {
-      flexDirection: "row",
-      borderTopWidth: 1,
-      borderTopColor: colors.borderStrong,
-      backgroundColor: colors.header,
-      paddingHorizontal: 10,
-      paddingTop: 8,
-      gap: 6,
-    },
-    bottomNavButton: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: 8,
-      backgroundColor: colors.navButtonBg,
-      gap: 2,
-    },
-    bottomNavButtonActive: {
-      borderColor: colors.primary,
-      backgroundColor: colors.primarySoft,
-    },
-    bottomNavText: {
-      color: colors.textSecondary,
-      fontWeight: "700",
-      fontSize: 10,
-    },
-    bottomNavTextActive: {
-      color: colors.accentTextStrong,
     },
     brandRow: {
       flex: 1,
@@ -2325,9 +2372,6 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.inputBg,
       color: colors.text,
       marginBottom: 10,
-    },
-    savedListWrap: {
-      paddingBottom: 24,
     },
     compareBar: {
       marginBottom: 12,
@@ -2483,7 +2527,6 @@ const createStyles = (colors: ThemeColors) =>
       position: "absolute",
       left: 16,
       right: 16,
-      bottom: 16,
       backgroundColor: colors.snackbarBg,
       borderRadius: 10,
       paddingVertical: 12,

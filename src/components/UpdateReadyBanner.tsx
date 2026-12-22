@@ -9,16 +9,18 @@ import { type ThemeColors } from "../theme/tokens";
 interface UpdateReadyBannerProps {
   onRestart: () => void;
   onLater: () => void;
+  /** Distance from the bottom of the page, to sit clear of the tab bar. */
+  bottom: number;
 }
 
 /** Shown once Google Play has downloaded a new version in the background. */
-export const UpdateReadyBanner = ({ onRestart, onLater }: UpdateReadyBannerProps) => {
+export const UpdateReadyBanner = ({ onRestart, onLater, bottom }: UpdateReadyBannerProps) => {
   const { colors } = useTheme();
   const t = useTranslation();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={styles.wrap} accessibilityRole="alert">
+    <View style={[styles.wrap, { bottom }]} accessibilityRole="alert">
       <Ionicons name="arrow-down-circle" size={22} color={colors.primary} />
       <View style={styles.copy}>
         <Text style={styles.title}>{t("updates.readyTitle")}</Text>
@@ -40,7 +42,6 @@ const createStyles = (colors: ThemeColors) =>
       position: "absolute",
       left: 16,
       right: 16,
-      bottom: 16,
       flexDirection: "row",
       alignItems: "center",
       gap: 10,

@@ -21,7 +21,7 @@
   "tabs": {
     "home": "Home",
     "loan": "Loan",
-    "calc": "Calc",
+    "tools": "Tools",
     "saved": "Saved"
   },
   "a11y": {
@@ -301,37 +301,27 @@
     "totalLoanTime": "Total loan time:"
   },
   "home": {
-    "noActiveReminders": "No active reminders",
-    "noRemindersHint": "Add a repayment reminder to track a loan and get due-date alerts.",
-    "addReminder": "Add a repayment reminder",
-    "lastCalculation": "Last calculation",
-    "minimumMonthly": "Minimum monthly",
-    "totalInterest": "Total interest {amount}",
-    "payoff": "Payoff {duration}",
-    "planSaves": "Your plan saves {value}",
-    "savingsValue": "{money} and {time}",
-    "offsetDeposits": "{amount} {frequency} offset deposits",
-    "offsetAmount": "{amount} offset",
-    "openCalculator": "Open loan calculator",
-    "noCalculation": "No calculation yet",
-    "noCalculationHint": "Enter a loan to see repayments, interest, and payoff.",
-    "tileCalculator": "Loan calculator",
-    "tileCalculatorHint": "Model a loan",
-    "tileBasic": "Calculator",
-    "tileBasicHint": "Basic calculator",
-    "tileSaved": "My Saved Loans",
-    "profileCount_one": "{count} profile",
-    "profileCount_other": "{count} profiles",
-    "tileRemindersHint": "Track due dates",
-    "activeCount_one": "{count} active",
-    "activeCount_other": "{count} active"
+    "firstTitle": "Work out your loan",
+    "firstBody": "See the repayments, total interest and payoff time as you type.",
+    "firstAction": "Start a loan",
+    "emptyTitle": "See all your loans in one place",
+    "emptyBody": "Add a reminder for a loan to see what is left to pay, and get an alert before each repayment.",
+    "addReminder": "Add a reminder",
+    "monthlyRepayments": "Monthly repayments",
+    "remaining": "{amount} left to pay",
+    "planSavings": "Your plan saves {amount}",
+    "resume": "Continue",
+    "nextRepayments": "Next repayments",
+    "allReminders": "All reminders",
+    "shortcut": {
+      "newLoan": "New loan",
+      "extra": "Extra repayments",
+      "borrow": "Borrowing power",
+      "compare": "Compare"
+    }
   },
   "upcoming": {
-    "next": "Next repayment",
-    "upcoming": "Upcoming repayment",
-    "due": "Due {date}",
-    "paidOffOn": "Loan paid off {date}",
-    "compactA11y": "{name}, {amount} due {date}. Tap to expand."
+    "due": "Due {date}"
   },
   "reminderCard": {
     "remainingOf": "Remaining {remaining} of {original}",
@@ -517,6 +507,65 @@
     "offsetWithParts": "Offset {parts}",
     "fee": "Fee {amount} {frequency}",
     "headline": "{amount} | {term} | {rate}"
+  },
+  "tools": {
+    "title": "Tools",
+    "disclaimer": "Estimates only, based on your inputs. This is not financial advice.",
+    "otherLoan": "Another loan",
+    "rate": "Interest rate",
+    "years": "Years",
+    "monthlyRepayment": "Monthly repayment",
+    "extra": {
+      "title": "Extra repayments",
+      "hint": "See the interest and time you save by paying more.",
+      "result": "Interest you save",
+      "empty": "Enter the loan below to see what paying extra saves.",
+      "sooner": "Paid off {time} sooner",
+      "amount": "Extra repayment",
+      "without": "Without",
+      "with": "With extra",
+      "paidOffIn": "Paid off in",
+      "apply": "Add to {name}",
+      "open": "Open as a new loan"
+    },
+    "borrow": {
+      "title": "Borrowing power",
+      "hint": "Work out how much you can borrow from what you can repay.",
+      "result": "You could borrow about",
+      "empty": "Enter what you can afford to repay.",
+      "detail": "{interest} interest, {total} repaid in total",
+      "repayment": "Repayment you can afford",
+      "buffer": "If the rate rose to {rate}, the same repayment would cover {amount}. Lenders test for this too.",
+      "open": "Open as a new loan"
+    },
+    "refinance": {
+      "title": "Refinance check",
+      "hint": "Find out if a new rate is worth the cost of switching.",
+      "resultSaves": "Switching saves you",
+      "resultCosts": "Switching costs you",
+      "empty": "Enter your loan and the new rate to compare.",
+      "breakEven": "You recover the cost of switching after {time}",
+      "noCost": "You save from the first month",
+      "neverBreaksEven": "The interest saved never covers the cost of switching",
+      "lowerButDearer": "The repayment is lower only because the loan runs longer. You pay more overall.",
+      "balance": "Balance owing",
+      "currentRate": "Current rate",
+      "yearsLeft": "Years left",
+      "newRate": "New rate",
+      "newYears": "New term (years)",
+      "switchCost": "Cost of switching",
+      "now": "Now",
+      "after": "After",
+      "interestLeft": "Interest left to pay"
+    },
+    "compare": {
+      "title": "Compare loans",
+      "hint": "Put two saved loans side by side."
+    },
+    "basic": {
+      "title": "Calculator",
+      "hint": "Quick sums, with a history of your results."
+    }
   },
   "compare": {
     "title": "Compare loans",
