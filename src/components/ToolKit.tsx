@@ -142,7 +142,9 @@ export const ToolField = ({
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           accessibilityLabel={label}
-          selectTextOnFocus={!text}
+          // Not on Android: React Native selects again at the next layout there,
+          // so the second digit typed would replace the first.
+          selectTextOnFocus={!text && Platform.OS === "ios"}
         />
         {suffix ? <Text style={styles.affix}>{suffix}</Text> : null}
       </View>
