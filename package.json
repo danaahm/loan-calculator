@@ -1,6 +1,6 @@
 {
   "name": "loan-calculator",
-  "version": "1.10.1",
+  "version": "2.0.0",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -23,34 +23,35 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
     "@shopify/react-native-skia": "2.14.0",
-    "expo": "~58.0.26",
+    "expo": "~58.1.4",
     "expo-application": "~58.1.2",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.14",
-    "expo-dev-client": "~58.0.21",
+    "expo-dev-client": "~58.0.23",
     "expo-file-system": "~58.0.13",
     "expo-font": "~58.0.11",
+    "expo-glass-effect": "~58.0.6",
     "expo-localization": "~58.0.5",
-    "expo-notifications": "~58.1.9",
-    "expo-sharing": "~58.0.23",
-    "expo-splash-screen": "~58.0.14",
-    "expo-status-bar": "~58.0.5",
+    "expo-notifications": "~58.1.12",
+    "expo-sharing": "~58.0.24",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-format-currency": "^1.0.0",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-web": "^0.21.4",
-    "react-native-worklets": "0.13.0",
+    "react-native-worklets": "0.13.3",
     "victory-native": "^42.0.1"
   },
   "devDependencies": {
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.15",
+    "jest-expo": "~58.0.17",
     "typescript": "~6.0.3"
   },
   "overrides": {
@@ -63,7 +64,7 @@
       "picomatch": "2.3.2"
     },
     "react-devtools-core": {
-      "ws": "7.5.13"
+      "ws": "7.5.16"
     },
     "@react-native-community/datetimepicker": {
       "react-native-windows": "$react-native"

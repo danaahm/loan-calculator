@@ -9,6 +9,7 @@ import {
 import {
   formatCurrency,
   formatLoanLengthLabel,
+  formatFrequencyInline,
   formatFrequencyLabel,
   formatYearsAndPeriods,
 } from "./format";
@@ -71,9 +72,7 @@ export const buildComparedProfile = (profile: SavedLoanProfile): ComparedProfile
   const extraLabel = extraEnabled
     ? t("compare.amountPerFrequency", {
         amount: formatCurrency(input.extraRepayment.amount, input.currencyCode),
-        frequency: formatFrequencyLabel(
-          input.extraRepayment.frequency
-        ).toLowerCase(),
+        frequency: formatFrequencyInline(input.extraRepayment.frequency),
       })
     : t("common.none");
   const offsetParts: string[] = [];
@@ -90,9 +89,9 @@ export const buildComparedProfile = (profile: SavedLoanProfile): ComparedProfile
             input.offsetSavings.contribution.amount,
             input.currencyCode
           ),
-          frequency: formatFrequencyLabel(
+          frequency: formatFrequencyInline(
             input.offsetSavings.contribution.frequency
-          ).toLowerCase(),
+          ),
         })
       );
     }
@@ -134,7 +133,7 @@ export const buildComparedProfile = (profile: SavedLoanProfile): ComparedProfile
     frequencyLabel: formatFrequencyLabel(input.repaymentFrequency),
     periodRepaymentLabel: t("compare.perFrequency", {
       amount: formatCurrency(periodRepayment, input.currencyCode),
-      frequency: formatFrequencyLabel(input.repaymentFrequency).toLowerCase(),
+      frequency: formatFrequencyInline(input.repaymentFrequency),
     }),
     monthlyEquivalentLabel: formatCurrency(monthlyEquivalent, input.currencyCode),
     totalInterestLabel: formatCurrency(schedule.summary.totalInterestPaid, input.currencyCode),

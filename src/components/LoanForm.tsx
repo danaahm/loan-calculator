@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
@@ -21,6 +22,7 @@ import {
   formatNumberForInput,
   formatNumberForInputOrBlank,
   formatPlainNumberInput,
+  parseNumberInput,
 } from "../utils/numberInput";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
@@ -40,6 +42,7 @@ import {
   formatLoanLengthLabel,
   formatPercent,
 } from "../utils/format";
+import { AmountCalculator } from "./AmountCalculator";
 import { CardHeader } from "./CardHeader";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { DatePickerField } from "./DatePickerField";
@@ -56,7 +59,7 @@ interface LoanFormProps {
 }
 
 const parsePositiveNumber = (value: string): number => {
-  const parsed = Number(value.replace(/,/g, ""));
+  const parsed = parseNumberInput(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
   }
@@ -78,7 +81,7 @@ const clampWholeNumberInput = (value: string, max?: number): string => {
 };
 
 const parsePositiveInt = (value: string): number => {
-  const parsed = Number(value.replace(/,/g, ""));
+  const parsed = parseNumberInput(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
   }
@@ -172,6 +175,7 @@ export const LoanForm = ({ initialValue, onDraftChange }: LoanFormProps) => {
   const [collapsed, setCollapsed] = useState(false);
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
   const [currencySearch, setCurrencySearch] = useState("");
+  const [amountCalcVisible, setAmountCalcVisible] = useState(false);
   const currencies = useMemo(() => getAvailableCurrencies(), []);
 
   const [amountBorrowed, setAmountBorrowed] = useState(
@@ -512,10 +516,26 @@ export const LoanForm = ({ initialValue, onDraftChange }: LoanFormProps) => {
                   onChangeText={(value) =>
                     setAmountBorrowed(formatGroupedNumberInput(value))
                   }
-                  style={styles.input}
+                  style={[styles.input, styles.amountInput]}
                   placeholder={t("loanForm.amountPlaceholder")}
                   placeholderTextColor={colors.textMuted}
                 />
+                <Pressable
+                  style={styles.amountCalcButton}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setAmountCalcVisible(true);
+                  }}
+                  hitSlop={{ top: 6, bottom: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("amountCalc.title")}
+                >
+                  <Ionicons
+                    name="calculator-outline"
+                    size={18}
+                    color={colors.accentTextStrong}
+                  />
+                </Pressable>
               </View>
             </View>
           </View>
@@ -912,6 +932,17 @@ export const LoanForm = ({ initialValue, onDraftChange }: LoanFormProps) => {
         </View>
       </CollapsibleSection>
 
+      <AmountCalculator
+        visible={amountCalcVisible}
+        amount={parsePositiveNumber(amountBorrowed)}
+        currencyCode={currencyCode}
+        onClose={() => setAmountCalcVisible(false)}
+        onUse={(amount) => {
+          setAmountBorrowed(formatGroupedNumberValue(amount));
+          setAmountCalcVisible(false);
+        }}
+      />
+
       <Modal
         visible={currencyModalVisible}
         animationType="slide"
@@ -974,6 +1005,21 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 15,
       backgroundColor: "transparent",
       color: colors.text,
+    },
+    // Gives its right-hand padding up to the calculator button.
+    amountInput: {
+      minWidth: 0,
+      paddingLeft: 8,
+      paddingRight: 0,
+    },
+    amountCalcButton: {
+      alignItems: "center",
+      justifyContent: "center",
+      width: 32,
+      height: 32,
+      marginRight: 4,
+      borderRadius: 8,
+      backgroundColor: colors.headerTint,
     },
     simpleInput: {
       borderWidth: 1,

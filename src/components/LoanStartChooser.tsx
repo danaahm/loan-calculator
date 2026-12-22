@@ -6,17 +6,20 @@ import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type SavedLoanProfile } from "../types/loan";
 import { buildSavedProfileCardSummary } from "../utils/profileSummary";
+import { LoanTypeIcon } from "./LoanType";
 
 interface LoanStartChooserProps {
   savedProfiles: SavedLoanProfile[];
   onCreateNew: () => void;
   onSelectProfile: (profile: SavedLoanProfile) => void;
+  bottomSpace: number;
 }
 
 export const LoanStartChooser = ({
   savedProfiles,
   onCreateNew,
   onSelectProfile,
+  bottomSpace,
 }: LoanStartChooserProps) => {
   const { colors } = useTheme();
   const t = useTranslation();
@@ -26,7 +29,7 @@ export const LoanStartChooser = ({
   return (
     <ScrollView
       style={[styles.page, { backgroundColor: colors.page }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomSpace + 24 }]}
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.heading, { color: colors.text }]}>{t("loanStart.heading")}</Text>
@@ -87,12 +90,15 @@ export const LoanStartChooser = ({
                 ]}
                 onPress={() => onSelectProfile(profile)}
               >
-                <Text style={[styles.profileName, { color: colors.text }]} numberOfLines={1}>
-                  {profile.name}
-                </Text>
-                <Text style={[styles.profileMeta, { color: colors.textMuted }]} numberOfLines={1}>
-                  {summary.headline}
-                </Text>
+                <LoanTypeIcon category={profile.category} size={34} />
+                <View style={styles.optionText}>
+                  <Text style={[styles.profileName, { color: colors.text }]} numberOfLines={1}>
+                    {profile.name}
+                  </Text>
+                  <Text style={[styles.profileMeta, { color: colors.textMuted }]} numberOfLines={1}>
+                    {summary.headline}
+                  </Text>
+                </View>
               </Pressable>
             );
           })
@@ -107,7 +113,6 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 24,
   },
   heading: {
     fontSize: 20,
@@ -142,6 +147,9 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   profileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,

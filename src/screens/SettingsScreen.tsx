@@ -23,7 +23,7 @@ import {
   type OsPermissionStatus,
 } from "../notifications/reminderNotifications";
 import { useLocale } from "../i18n/LocaleProvider";
-import { SUPPORTED_LANGUAGES } from "../i18n/languages";
+import { SUPPORTED_LANGUAGES, type LanguageSetting } from "../i18n/languages";
 import { useDueThresholds } from "../settings/DueThresholdsProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { DATE_FORMATS, type DateFormatSetting } from "../types/dateFormat";
@@ -60,6 +60,12 @@ const APPEARANCE_ICONS: Record<ThemeMode, keyof typeof Ionicons.glyphMap> = {
 
 const NOTIFY_HOURS = [7, 8, 9, 10, 12, 18, 21];
 
+
+/** Following the phone comes first; it has no name of its own to show. */
+const LANGUAGE_CHOICES: { code: LanguageSetting; endonym?: string }[] = [
+  { code: "auto" },
+  ...SUPPORTED_LANGUAGES,
+];
 
 /**
  * Rendered through `Intl` rather than hand-built so a 24-hour language shows
@@ -106,8 +112,10 @@ export const SettingsScreen = ({
   const {
     t,
     language,
+    languageSetting,
     setLanguage,
     defaultCurrencyCode,
+    currencySetting,
     setDefaultCurrencyCode,
     dateFormat,
     setDateFormat,
@@ -279,8 +287,8 @@ export const SettingsScreen = ({
             {t("settings.languageHint")}
           </Text>
 
-          {SUPPORTED_LANGUAGES.map((option) => {
-            const selected = language === option.code;
+          {LANGUAGE_CHOICES.map((option) => {
+            const selected = languageSetting === option.code;
             return (
               <Pressable
                 key={option.code}
@@ -302,7 +310,7 @@ export const SettingsScreen = ({
                       { color: selected ? colors.accentTextDeep : colors.text },
                     ]}
                   >
-                    {option.endonym}
+                    {option.endonym ?? t("settings.languageAuto")}
                   </Text>
                 </View>
                 <View
@@ -343,10 +351,15 @@ export const SettingsScreen = ({
           >
             <View style={styles.optionCopy}>
               <Text style={[styles.optionTitle, { color: colors.text }]}>
-                {selectedCurrency
-                  ? selectedCurrency.label
-                  : t("settings.currencyAuto", { code: defaultCurrencyCode })}
+                {currencySetting === null
+                  ? t("settings.currencyAuto")
+                  : selectedCurrency?.label ?? defaultCurrencyCode}
               </Text>
+              {currencySetting === null ? (
+                <Text style={[styles.optionHint, { color: colors.textMuted }]}>
+                  {selectedCurrency?.label ?? defaultCurrencyCode}
+                </Text>
+              ) : null}
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
           </Pressable>
@@ -716,6 +729,22 @@ export const SettingsScreen = ({
             <FlatList
               data={filteredCurrencies}
               keyExtractor={(item) => item.code}
+              ListHeaderComponent={
+                currencySearch.trim() ? undefined : (
+                  <Pressable
+                    style={[styles.currencyRow, { borderBottomColor: colors.border }]}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setDefaultCurrencyCode(null);
+                      setCurrencyModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.currencyRowCode, { color: colors.accentTextStrong }]}>
+                      {t("settings.currencyAuto")}
+                    </Text>
+                  </Pressable>
+                )
+              }
               renderItem={({ item }) => (
                 <Pressable
                   style={[styles.currencyRow, { borderBottomColor: colors.border }]}

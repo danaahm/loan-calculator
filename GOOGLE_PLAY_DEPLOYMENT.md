@@ -57,7 +57,10 @@ After build completes, download the generated `.aab`.
 In Google Play Console:
 
 1. Create app
-2. Complete store listing (title, short/full description, screenshots, icon, feature graphic)
+2. Complete store listing (title, short/full description, screenshots, icon, feature graphic).
+   `node scripts/screenshots/frame.mjs play-phone <screenshots> <output>` puts
+   plain screenshots, named as in `scripts/screenshots/tour.yaml`, in a device
+   frame under a headline. `play-tablet` and `feature-graphic` work the same way.
 3. App content forms (privacy policy URL, ads declaration, content rating, target audience, etc.)
 4. Data safety form:
    - If app only stores data locally and does not collect/transmit user data, mark accordingly

@@ -4,8 +4,7 @@
 # Selectors are regexes matched against the whole accessibility label, using
 # English text from src/i18n/locales/en.json. On iOS a tappable card or tile
 # exposes one label made of all the text inside it ("Reminders, 2 active"),
-# so most selectors match part of a label with ".*". A Home tile's label starts
-# with ", " because its icon adds an empty part. Matching ignores case.
+# so most selectors match part of a label with ".*". Matching ignores case.
 appId: com.danaa.loancalculator
 ---
 # No clearState: that would wipe the seeded data.
@@ -15,24 +14,32 @@ appId: com.danaa.loancalculator
     visible: "Simple Loan Calculator"
     timeout: 60000
 - extendedWaitUntil:
-    visible: ".*Next repayment.*"
-    timeout: 15000
+    visible: ".*Next repayments.*"
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
 
-# The stored loan opens straight into its results; no Calculate needed.
-- tapOn: "Loan"
+- tapOn: "Tools"
+- extendedWaitUntil:
+    visible: ".*Borrowing power.*"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 02-tools
+
+# A saved loan opens straight into its results; no Calculate needed.
+- tapOn: "Saved"
+- tapOn: ".*Family home.*"
 - extendedWaitUntil:
     visible: ".*Loan Profile.*"
-    timeout: 15000
+    timeout: 60000
 # The balance chart takes pan and pinch gestures, so a swipe that lands on it
 # never scrolls the page; scrollUntilVisible swipes mid-screen and gets stuck.
 # These swipe slowly, in small steps, in the page's left margin.
 #
 # Maestro counts text hidden behind the tab bar as visible, so a card's title
-# "appears" while it is still at the very bottom. For the chart and the yearly
-# plan the tour stops on the title, then makes one long swipe that lifts it
-# into the top third of the screen, with the card below it.
+# "appears" while it is still at the very bottom. For the chart the tour stops on
+# the title, then makes one long swipe that lifts it into the top third of the
+# screen, with the card below it.
 - repeat:
     while:
       notVisible: "Total Paid"
@@ -42,8 +49,13 @@ appId: com.danaa.loancalculator
           start: "1%, 70%"
           end: "1%, 50%"
           duration: 800
+# Back down a little, to bring the card's title out from under the summary.
+- swipe:
+    start: "1%, 50%"
+    end: "1%, 57%"
+    duration: 800
 - waitForAnimationToEnd
-- takeScreenshot: 02-breakdown
+- takeScreenshot: 03-breakdown
 - repeat:
     while:
       notVisible: "Loan Balance Over Time"
@@ -55,32 +67,63 @@ appId: com.danaa.loancalculator
           duration: 800
 - swipe:
     start: "1%, 85%"
-    end: "1%, 30%"
+    end: "1%, 36%"
     duration: 1200
 - waitForAnimationToEnd
-- takeScreenshot: 03-balance-chart
+- takeScreenshot: 04-balance-chart
+
+# Borrowing power, filled in. Each field's label is on screen twice, as the
+# text above the field and as the field's own name, so the second one is it.
+# Tapping the text above the field puts the keyboard away again, which would
+# otherwise cover the next field.
+- tapOn: "Tools"
+- tapOn: ".*Borrowing power.*"
+- extendedWaitUntil:
+    visible: ".*My income.*"
+    timeout: 60000
+- tapOn:
+    text: "Take-home pay a month"
+    index: 1
+- inputText: "8200"
+- tapOn: "Country"
+- swipe:
+    start: "1%, 70%"
+    end: "1%, 45%"
+    duration: 800
+- tapOn:
+    text: "Income before tax a year"
+    index: 1
+- inputText: "132000"
+- tapOn:
+    text: "Take-home pay a month"
+    index: 0
+- tapOn:
+    text: "Living costs a month"
+    index: 1
+- inputText: "3200"
+- tapOn:
+    text: "Income before tax a year"
+    index: 0
 - repeat:
-    while:
-      notVisible: "Yearly Loan Plan"
-    times: 30
+    times: 2
     commands:
       - swipe:
-          start: "1%, 70%"
-          end: "1%, 55%"
-          duration: 800
-- swipe:
-    start: "1%, 85%"
-    end: "1%, 30%"
-    duration: 1200
+          start: "1%, 35%"
+          end: "1%, 85%"
+          duration: 400
 - waitForAnimationToEnd
-- takeScreenshot: 04-yearly-plan
+- takeScreenshot: 05-borrowing-power
+- tapOn: "Back"
 
+# By way of Home: a saved loan on the form shows a "Saved" label of its own.
+- tapOn: "Home"
+- waitForAnimationToEnd
 - tapOn: "Saved"
 - extendedWaitUntil:
     visible: ".*Investment unit.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: 05-saved-loans
+- takeScreenshot: 06-saved-loans
 
 # Compare: enter select mode, pick two loans, then open the comparison.
 - tapOn: "Compare"
@@ -89,20 +132,19 @@ appId: com.danaa.loancalculator
 - tapOn: "Compare"
 - extendedWaitUntil:
     visible: ".*Compare loans.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: 06-compare
+- takeScreenshot: 07-compare
 - tapOn: "Back"
 
-# The bell in the header, which stays on screen; the Home tile can sit
-# behind the tab bar.
+# The bell in the header, which stays on screen.
 - tapOn: "Repayment reminders.*"
 - extendedWaitUntil:
     visible: "Active.*"
-    timeout: 15000
+    timeout: 60000
 - tapOn: ".*Family home.*"
 - extendedWaitUntil:
     visible: ".*Next payment.*"
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: 07-reminder
+- takeScreenshot: 08-reminder

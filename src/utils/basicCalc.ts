@@ -1,4 +1,6 @@
 import { t } from "../i18n/translate";
+import { styleNumberText } from "./numberStyle";
+
 export type Operator = "+" | "-" | "×" | "÷";
 
 export type CalcKey =
@@ -84,19 +86,14 @@ export const formatCalcNumber = (value: number): string => {
 };
 
 /**
- * Groups thousands in every number of a calculator text, for display only:
+ * Writes every number of a calculator text as the phone does, for display only:
  * state and stored history keep the raw digits. Exponent forms are left as
  * they are, and a trailing "." or "0" the user is still typing is kept.
  */
 export const groupCalcText = (text: string): string =>
-  text.replace(/\d+(?:\.\d*)?(?:e[+-]?\d+)?/g, (number) => {
-    if (number.includes("e")) {
-      return number;
-    }
-    const [integer, decimals] = number.split(".");
-    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    return decimals === undefined ? grouped : `${grouped}.${decimals}`;
-  });
+  text.replace(/\d+(?:\.\d*)?(?:e[+-]?\d+)?/g, (number) =>
+    number.includes("e") ? number : styleNumberText(number)
+  );
 
 /** The chain typed so far, for the line above the display. */
 export const chainText = (state: CalcState): string =>
@@ -364,4 +361,14 @@ export const applyCalcKey = (state: CalcState, key: CalcKey): CalcState => {
   }
 
   return state;
+};
+
+/**
+ * What the sum comes to as an amount of money, finished with "=" if it has not
+ * been: whole cents, or `null` when it is not an amount above zero.
+ */
+export const amountFromCalc = (state: CalcState): number | null => {
+  const settled = applyCalcKey(state, "=");
+  const amount = settled.error ? 0 : Math.round(Number(settled.display) * 100) / 100;
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
 };

@@ -18,9 +18,8 @@ import {
   type ReminderStatus,
 } from "../types/reminder";
 import {
-  FALLBACK_LANGUAGE,
   isSupportedLanguage,
-  type LanguageCode,
+  type LanguageSetting,
 } from "../i18n/languages";
 import { isDateFormatSetting } from "../types/dateFormat";
 import {
@@ -30,12 +29,15 @@ import {
 } from "../types/settings";
 import { isValidIsoDate } from "../utils/dateIso";
 import { normaliseDueThresholds } from "../utils/dueTone";
+import { isLoanCategory } from "../utils/loanCategory";
+import { normalizeInput } from "../utils/loanMath";
 
 const STORAGE_KEY = "loan-calculator-input-v1";
 const SAVED_PROFILES_KEY = "loan-calculator-saved-profiles-v1";
 const SETTINGS_KEY = "loan-calculator-settings-v1";
 const BASIC_HISTORY_KEY = "loan-calculator-basic-history-v1";
 const REMINDERS_KEY = "loan-calculator-reminders-v1";
+const PROFILE_EDITS_KEY = "loan-calculator-profile-edits-v1";
 const MAX_BASIC_HISTORY = 50;
 
 /** What the user is told could not be read, named in words they would use. */
@@ -44,7 +46,8 @@ export type StoredDataKind =
   | "profiles"
   | "settings"
   | "basicHistory"
-  | "reminders";
+  | "reminders"
+  | "profileEdits";
 
 const KIND_BY_KEY: Record<string, StoredDataKind> = {
   [STORAGE_KEY]: "input",
@@ -52,6 +55,7 @@ const KIND_BY_KEY: Record<string, StoredDataKind> = {
   [SETTINGS_KEY]: "settings",
   [BASIC_HISTORY_KEY]: "basicHistory",
   [REMINDERS_KEY]: "reminders",
+  [PROFILE_EDITS_KEY]: "profileEdits",
 };
 
 const unreadableKey = (key: string): string => `${key}-unreadable`;
@@ -82,8 +86,8 @@ export const takeUnreadableStoredData = (): StoredDataKind[] => {
 const isThemeMode = (value: unknown): value is ThemeMode =>
   value === "auto" || value === "light" || value === "dark";
 
-const normalizeLanguage = (value: unknown): LanguageCode =>
-  isSupportedLanguage(value) ? value : FALLBACK_LANGUAGE;
+const normalizeLanguage = (value: unknown): LanguageSetting =>
+  isSupportedLanguage(value) ? value : "auto";
 
 /**
  * `null` means "not chosen", which leaves the device region to decide, so an
@@ -272,6 +276,35 @@ export const normalizeReminder = (raw: Partial<LoanReminder>): LoanReminder | nu
   };
 };
 
+/**
+ * Reads a saved loan into today's shape, whether it comes from this device or a
+ * backup file. Older versions stored loans without the sections added since, so
+ * a screen handed one as it was stored would crash reading a missing section.
+ */
+export const normalizeProfile = (value: unknown): SavedLoanProfile | null => {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const { id, name, category, input, createdAt, updatedAt } = value as Partial<
+    Record<keyof SavedLoanProfile, unknown>
+  >;
+  if (typeof id !== "string" || id.length === 0 || typeof name !== "string") {
+    return null;
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return null;
+  }
+  const now = new Date().toISOString();
+  return {
+    id,
+    name,
+    ...(isLoanCategory(category) ? { category } : {}),
+    input: normalizeInput(input as Partial<LoanInput>),
+    createdAt: typeof createdAt === "string" ? createdAt : now,
+    updatedAt: typeof updatedAt === "string" ? updatedAt : now,
+  };
+};
+
 export const saveLoanInput = async (input: LoanInput): Promise<void> => {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(input));
 };
@@ -312,7 +345,14 @@ export const loadSavedLoanProfiles = async (): Promise<SavedLoanProfile[]> => {
     await setAsideUnreadable(SAVED_PROFILES_KEY, raw);
     return [];
   }
-  return parsed as SavedLoanProfile[];
+  const profiles = parsed
+    .map(normalizeProfile)
+    .filter((item): item is SavedLoanProfile => item !== null);
+  // As with reminders: a loan dropped here would be gone after the next save.
+  if (profiles.length < parsed.length) {
+    await setAsideUnreadable(SAVED_PROFILES_KEY, raw);
+  }
+  return profiles;
 };
 
 export const saveAppSettings = async (settings: AppSettings): Promise<void> => {
@@ -334,7 +374,7 @@ export const normalizeAppSettings = (
     themeMode: isThemeMode(parsed.themeMode)
       ? parsed.themeMode
       : DEFAULT_APP_SETTINGS.themeMode,
-    language: normalizeLanguage(parsed.language),
+    appLanguage: normalizeLanguage(parsed.appLanguage),
     dateFormat: isDateFormatSetting(parsed.dateFormat)
       ? parsed.dateFormat
       : DEFAULT_APP_SETTINGS.dateFormat,
@@ -429,6 +469,38 @@ export const loadLoanReminders = async (): Promise<LoanReminder[]> => {
 
 export const MAX_BASIC_CALC_HISTORY = MAX_BASIC_HISTORY;
 
+/** Unsaved changes to saved loans, by profile id. */
+export const saveProfileEdits = async (
+  edits: Record<string, LoanInput>
+): Promise<void> => {
+  await AsyncStorage.setItem(PROFILE_EDITS_KEY, JSON.stringify(edits));
+};
+
+export const loadProfileEdits = async (): Promise<
+  Record<string, Partial<LoanInput>>
+> => {
+  const raw = await AsyncStorage.getItem(PROFILE_EDITS_KEY);
+  if (!raw) {
+    return {};
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    await setAsideUnreadable(PROFILE_EDITS_KEY, raw);
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(parsed).filter(
+      ([, value]) => value && typeof value === "object" && !Array.isArray(value)
+    )
+  ) as Record<string, Partial<LoanInput>>;
+};
+
 /** Drops the calculation in progress without touching saved loans. */
 export const clearLoanInput = async (): Promise<void> => {
   await AsyncStorage.removeItem(STORAGE_KEY);
@@ -444,6 +516,7 @@ export const OWNED_STORAGE_KEYS = [
   SETTINGS_KEY,
   BASIC_HISTORY_KEY,
   REMINDERS_KEY,
+  PROFILE_EDITS_KEY,
 ] as const;
 
 /** Where each owned key's unreadable copy would be, if one was ever set aside. */

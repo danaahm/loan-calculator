@@ -266,9 +266,17 @@ const planRepaymentPhases = (input: LoanInput): PlannedPhase[] => {
   return phases;
 };
 
+/** A single payment off the principal, on top of everything else. */
+export interface OneOffPayment {
+  amount: number;
+  /** How far into the loan it is made. 0 is before the first repayment. */
+  afterYears: number;
+}
+
 const computeSchedule = (
   input: LoanInput,
-  includeExtraRepayment: boolean
+  includeExtraRepayment: boolean,
+  oneOff: OneOffPayment | null = null
 ): LoanSchedule => {
   const periodsPerYear = getPeriodsPerYear(input.repaymentFrequency);
   const feeEventsPerYear = getPeriodsPerYear(input.accountFeeFrequency);
@@ -304,6 +312,14 @@ const computeSchedule = (
   let totalFeesPaid = 0;
   let totalExtraPaid = 0;
   let totalPaid = 0;
+
+  const oneOffPeriod = oneOff ? Math.round(oneOff.afterYears * periodsPerYear) : -1;
+  if (oneOff && oneOffPeriod === 0) {
+    const paid = Math.min(oneOff.amount, balance);
+    balance -= paid;
+    totalExtraPaid += paid;
+    totalPaid += paid;
+  }
 
   // Keep a safety cap for unusual values where tiny rates can create long tails.
   const maxSimulationPeriods = totalPeriods * 3;
@@ -350,6 +366,12 @@ const computeSchedule = (
         balance = Math.max(0, balance - extraPaid);
         extraEventCarry -= extraEventsThisPeriod;
       }
+    }
+
+    if (oneOff && periodIndex === oneOffPeriod) {
+      const paid = Math.min(oneOff.amount, balance);
+      balance -= paid;
+      extraPaid += paid;
     }
 
     if (balloonAmount > 0 && periodIndex >= totalPeriods && balance > ZERO_EPSILON) {
@@ -536,6 +558,15 @@ export const calculateLoan = (input: LoanInput): LoanCalculationResult => {
     },
   };
 };
+
+/**
+ * The loan with every enabled feature and a one-off payment. The scheduled
+ * repayment stays as it was, so the payment shortens the loan.
+ */
+export const calculateWithOneOff = (
+  input: LoanInput,
+  oneOff: OneOffPayment
+): LoanSchedule => computeSchedule(input, input.extraRepayment.enabled, oneOff);
 
 export interface LoanInputValidation {
   /** The mandatory fields are filled in, so a calculation is possible. */

@@ -69,9 +69,9 @@ describe("live repayment estimate", () => {
 });
 
 describe("formatCurrencyWhole", () => {
-  it("drops the cents and keeps the currency's own grouping", () => {
+  it("drops the cents", () => {
     expect(formatCurrencyWhole(1_185_076.4, "USD")).toBe("$1,185,076");
-    expect(formatCurrencyWhole(1_185_076.4, "EUR")).toBe("€1.185.076");
+    expect(formatCurrencyWhole(1_185_076.4, "EUR")).toBe("€1,185,076");
   });
 
   it("rounds to the nearest whole unit", () => {
@@ -81,7 +81,7 @@ describe("formatCurrencyWhole", () => {
 
   it("leaves a currency with no decimals as it is", () => {
     // A thousands group must not be mistaken for a fraction.
-    expect(formatCurrencyWhole(1_185_000, "JPY")).toBe("¥ 1,185,000");
+    expect(formatCurrencyWhole(1_185_000, "JPY")).toBe("¥\u00A01,185,000");
   });
 
   it("handles a currency with three decimals", () => {

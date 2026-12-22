@@ -5,10 +5,13 @@ import { ReminderCard } from "../components/ReminderCard";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
+import { type SavedLoanProfile } from "../types/loan";
 import { REMINDER_DISCLAIMER, type LoanReminder } from "../types/reminder";
+import { reminderCategory } from "../utils/loanCategory";
 
 interface RemindersScreenProps {
   reminders: LoanReminder[];
+  profiles: SavedLoanProfile[];
   showArchived: boolean;
   onSelectArchived: (showArchived: boolean) => void;
   notificationsAvailable: boolean;
@@ -22,6 +25,7 @@ interface RemindersScreenProps {
 
 export const RemindersScreen = ({
   reminders,
+  profiles,
   showArchived,
   onSelectArchived,
   notificationsAvailable,
@@ -111,6 +115,7 @@ export const RemindersScreen = ({
             <ReminderCard
               key={item.id}
               reminder={item}
+              category={reminderCategory(item, profiles)}
               notificationsAvailable={notificationsAvailable}
               onPress={() => onOpen(item)}
               onToggleNotifications={(enabled) => onToggleNotifications(item, enabled)}

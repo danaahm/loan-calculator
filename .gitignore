@@ -53,6 +53,8 @@ serviceAccount*.json
 
 # generated native folders
 /ios
+/build/
+/screenshots/
 /android
 
 # Build output of local Expo modules (modules/*), produced by native builds

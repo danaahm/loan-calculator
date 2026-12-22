@@ -16,11 +16,13 @@ import {
   loadBasicCalcHistory,
   loadLoanInput,
   loadLoanReminders,
+  loadProfileEdits,
   loadSavedLoanProfiles,
   saveAppSettings,
   saveBasicCalcHistory,
   saveLoanInput,
   saveLoanReminders,
+  saveProfileEdits,
   saveSavedLoanProfiles,
 } from "../localState";
 
@@ -35,6 +37,7 @@ const seedDevice = async (): Promise<void> => {
       updatedAt: "2026-01-02T00:00:00.000Z",
     },
   ]);
+  await saveProfileEdits({ "profile-1": loanInput({ amountBorrowed: 310_000 }) });
   await saveLoanReminders([
     reminder({
       id: "reminder-1",
@@ -102,6 +105,7 @@ describe("backup round trip", () => {
 
     expect(await loadBasicCalcHistory()).toHaveLength(1);
     expect((await loadLoanInput())?.amountBorrowed).toBe(450_000);
+    expect((await loadProfileEdits())["profile-1"].amountBorrowed).toBe(310_000);
   });
 
   it("drops notification ids belonging to the device that wrote the file", async () => {

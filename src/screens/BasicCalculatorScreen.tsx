@@ -15,6 +15,7 @@ import {
   MAX_BASIC_CALC_HISTORY,
   saveBasicCalcHistory,
 } from "../storage/localState";
+import { CalcKeypad, showCalcText } from "../components/CalcKeypad";
 import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
 import { type ThemeColors } from "../theme/tokens";
@@ -23,66 +24,13 @@ import {
   applyCalcKey,
   chainText,
   createInitialCalcState,
-  groupCalcText,
   recallCalcValue,
   type CalcKey,
   type CalcState,
 } from "../utils/basicCalc";
 
-const KEYPAD: { key: CalcKey; label: string }[][] = [
-  [
-    { key: "C", label: "C" },
-    { key: "⌫", label: "⌫" },
-    { key: "%", label: "%" },
-    { key: "÷", label: "÷" },
-  ],
-  [
-    { key: "7", label: "7" },
-    { key: "8", label: "8" },
-    { key: "9", label: "9" },
-    { key: "×", label: "×" },
-  ],
-  [
-    { key: "4", label: "4" },
-    { key: "5", label: "5" },
-    { key: "6", label: "6" },
-    { key: "-", label: "−" },
-  ],
-  [
-    { key: "1", label: "1" },
-    { key: "2", label: "2" },
-    { key: "3", label: "3" },
-    { key: "+", label: "+" },
-  ],
-  [
-    { key: "±", label: "±" },
-    { key: "0", label: "0" },
-    { key: ".", label: "." },
-    { key: "=", label: "=" },
-  ],
-];
-
-type KeyKind = "number" | "op" | "fn" | "equals";
-
-const keyKind = (key: CalcKey): KeyKind => {
-  if (key === "=") {
-    return "equals";
-  }
-  if (key === "+" || key === "-" || key === "×" || key === "÷") {
-    return "op";
-  }
-  if (key === "C" || key === "⌫" || key === "%" || key === "±") {
-    return "fn";
-  }
-  return "number";
-};
-
 /** Older lines fade like ink on a receipt, but never past legible. */
 const tapeOpacity = (index: number): number => Math.max(0.4, 1 - index * 0.2);
-
-/** Grouped for reading, with a true minus sign for the operator. */
-const showCalcText = (text: string): string =>
-  groupCalcText(text).replace(/ - /g, " − ");
 
 const persistHistory = (entries: BasicCalcHistoryEntry[]) => {
   saveBasicCalcHistory(entries).catch(() => {});
@@ -165,19 +113,6 @@ export const BasicCalculatorScreen = () => {
         },
       },
     ]);
-  };
-
-  const keyColors = (kind: KeyKind) => {
-    switch (kind) {
-      case "equals":
-        return { backgroundColor: colors.keyEqualsBg, color: colors.keyEqualsText };
-      case "op":
-        return { backgroundColor: colors.keyOpBg, color: colors.keyOpText };
-      case "fn":
-        return { backgroundColor: colors.keyFnBg, color: colors.keyFnText };
-      default:
-        return { backgroundColor: colors.keyNumberBg, color: colors.keyNumberText };
-    }
   };
 
   const chain = showCalcText(chainText(calc));
@@ -297,34 +232,10 @@ export const BasicCalculatorScreen = () => {
         )}
       </View>
 
-      <View style={[styles.keypad, historyOpen && styles.keypadHidden]}>
-        {KEYPAD.map((row) => (
-          <View key={row.map((item) => item.key).join("-")} style={styles.keyRow}>
-            {row.map((item) => {
-              const kind = keyKind(item.key);
-              const palette = keyColors(kind);
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => handleKey(item.key)}
-                  style={({ pressed }) => [
-                    styles.key,
-                    { backgroundColor: palette.backgroundColor, opacity: pressed ? 0.72 : 1 },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.key === "⌫" ? t("basicCalc.backspace") : item.label}
-                >
-                  {item.key === "⌫" ? (
-                    <Ionicons name="backspace-outline" size={26} color={palette.color} />
-                  ) : (
-                    <Text style={[styles.keyLabel, { color: palette.color }]}>{item.label}</Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
+      <CalcKeypad
+        style={[styles.keypad, historyOpen && styles.keypadHidden]}
+        onKey={handleKey}
+      />
     </View>
   );
 };
@@ -447,27 +358,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     keypad: {
       flex: 1.15,
-      gap: 8,
       paddingBottom: 4,
       minHeight: 280,
     },
     // Kept mounted while History has the room, so returning is instant.
     keypadHidden: {
       display: "none",
-    },
-    keyRow: {
-      flex: 1,
-      flexDirection: "row",
-      gap: 8,
-    },
-    key: {
-      flex: 1,
-      borderRadius: 28,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    keyLabel: {
-      fontSize: 26,
-      fontWeight: "500",
     },
   });

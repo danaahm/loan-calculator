@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { DEFAULT_APP_SETTINGS } from "../../types/settings";
-import { reminder } from "../../utils/__tests__/fixtures";
+import { loanInput, reminder } from "../../utils/__tests__/fixtures";
+import { calculateLoan, validateLoanInput } from "../../utils/loanMath";
 import {
   OWNED_STORAGE_KEYS,
   UNREADABLE_STORAGE_KEYS,
@@ -72,6 +73,15 @@ describe("unreadable stored data", () => {
     expect(await copyOf(PROFILES_KEY)).toBe('{"oops":true}');
   });
 
+  it("keeps the whole list when one saved loan cannot be read", async () => {
+    const good = { id: "good", name: "Home", input: loanInput() };
+    const raw = JSON.stringify([good, { id: "bad", name: "No figures" }, null]);
+    await AsyncStorage.setItem(PROFILES_KEY, raw);
+
+    expect((await loadSavedLoanProfiles()).map((item) => item.id)).toEqual(["good"]);
+    expect(await copyOf(PROFILES_KEY)).toBe(raw);
+  });
+
   it("keeps copies of the loan in progress, settings and calculator history", async () => {
     await AsyncStorage.setItem(INPUT_KEY, "{");
     await AsyncStorage.setItem(SETTINGS_KEY, "{");
@@ -110,5 +120,60 @@ describe("unreadable stored data", () => {
 
     const copies = await AsyncStorage.multiGet([...UNREADABLE_STORAGE_KEYS]);
     expect(copies.every(([, value]) => value === null)).toBe(true);
+  });
+});
+
+describe("saved loans from older versions", () => {
+  // What the first version stored: no currency, and none of the sections since.
+  const first = {
+    amountBorrowed: 300_000,
+    annualInterestRatePercent: 6,
+    repaymentFrequency: "monthly",
+    loanLengthYears: 30,
+    accountFee: 8,
+    accountFeeFrequency: "monthly",
+    extraRepayment: {
+      enabled: true,
+      amount: 200,
+      frequency: "monthly",
+      startAfterPeriods: 12,
+    },
+  };
+  const { rateChanges, interestOnly, ...beforeRateChanges } = loanInput();
+
+  it.each([
+    ["the first version", first],
+    ["before rate changes", beforeRateChanges],
+    ["before interest-only periods", { ...beforeRateChanges, rateChanges }],
+  ])("are complete once loaded: %s", async (_name, input) => {
+    await AsyncStorage.setItem(
+      PROFILES_KEY,
+      JSON.stringify([{ id: "old", name: "Old loan", input }])
+    );
+
+    const [profile] = await loadSavedLoanProfiles();
+
+    expect(Object.keys(profile.input).sort()).toEqual(Object.keys(loanInput()).sort());
+    expect(profile.input.amountBorrowed).toBe(300_000);
+    expect(profile.input.interestOnly.enabled).toBe(interestOnly.enabled);
+    expect(validateLoanInput(profile.input)).toEqual({ ready: true, error: null });
+    expect(() => calculateLoan(profile.input)).not.toThrow();
+    expect(await copyOf(PROFILES_KEY)).toBeNull();
+  });
+
+  it("keep the fee and the delayed extra repayment they had", async () => {
+    await AsyncStorage.setItem(
+      PROFILES_KEY,
+      JSON.stringify([{ id: "old", name: "Old loan", input: first }])
+    );
+
+    const [{ input }] = await loadSavedLoanProfiles();
+
+    expect(input).toMatchObject({ accountFeeEnabled: true, accountFee: 8 });
+    expect(input.extraRepayment).toMatchObject({
+      enabled: true,
+      startAfterValue: 12,
+      startAfterUnit: "months",
+    });
   });
 });

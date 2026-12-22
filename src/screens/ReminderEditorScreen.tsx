@@ -1,24 +1,33 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import {
-  FlatList,
-  Modal,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
+  type ScrollViewInstance,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DatePickerField } from "../components/DatePickerField";
 import { FrequencySelector } from "../components/FrequencySelector";
-import { ModalPage } from "../components/ModalPage";
+import { PickerField } from "../components/PickerField";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { SegmentedOptions } from "../components/SegmentedOptions";
+import {
+  LoanChips,
+  ToolButton,
+  ToolCard,
+  ToolField,
+  ToolFieldRow,
+} from "../components/ToolKit";
 import { notificationUnavailableHint } from "../notifications/reminderNotifications";
 import { useTranslation } from "../i18n/LocaleProvider";
 import { useTheme } from "../theme/ThemeProvider";
+import { type ThemeColors } from "../theme/tokens";
 import { type RepaymentFrequency, type SavedLoanProfile } from "../types/loan";
 import {
   MONTHLY_ANCHORS,
@@ -33,17 +42,17 @@ import {
 import { formatDisplayDate, parseIsoDate } from "../utils/dateIso";
 import {
   formatCurrency,
-  formatMonthAnchorLabel,
+  formatFrequencyInline,
+  getAvailableCurrencies,
   getCurrencySymbol,
 } from "../utils/format";
 import {
-  formatGroupedNumberInput,
   formatGroupedNumberValue,
   formatGroupedNumberValueOrBlank,
   formatNumberForInput,
   formatNumberForInputOrBlank,
+  parseNumberInput,
 } from "../utils/numberInput";
-import { buildSavedProfileCardSummary } from "../utils/profileSummary";
 import {
   calculateRepaymentAfterInterestOnly,
   createEmptyReminder,
@@ -52,7 +61,11 @@ import {
 import { normalizeCustomDates } from "../utils/reminderSchedule";
 
 interface ReminderEditorScreenProps {
+  /** Not saved yet, though a saved loan may already have filled it in. */
+  isNew: boolean;
+  /** Read once: give the page a `key` to start it on another reminder. */
   initialReminder: LoanReminder;
+  /** Loans the reminder can be filled in from. */
   savedProfiles: SavedLoanProfile[];
   notificationsSupported: boolean;
   onBack: () => void;
@@ -61,22 +74,38 @@ interface ReminderEditorScreenProps {
 }
 
 const parseAmount = (value: string): number => {
-  const parsed = Number(value.replace(/,/g, ""));
+  const parsed = parseNumberInput(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
   }
   return parsed;
 };
 
-const PROFILE_CHIP_LIMIT = 5;
-
 const toRecurringAmount = (
   amountText: string,
   frequency: RepaymentFrequency
 ) => ({ amount: parseAmount(amountText), frequency });
 
-const isNoneLinked = (linkedProfileId: string | null): boolean =>
-  linkedProfileId == null || linkedProfileId.length === 0;
+/** The details most loans do without, each on a line that opens when tapped. */
+type OptionKey =
+  | "fee"
+  | "extra"
+  | "offset"
+  | "interestOnly"
+  | "finalDate"
+  | "dates"
+  | "notes";
+
+/** What stopped the reminder being saved, and the field to put right. */
+interface Problem {
+  field: "name" | "original" | "rate" | "repayment" | "nextDate" | "finalDate" | "interestOnly";
+  message: string;
+}
+
+const useStyles = () => {
+  const { colors } = useTheme();
+  return useMemo(() => createStyles(colors), [colors]);
+};
 
 const Chip = ({
   label,
@@ -87,214 +116,63 @@ const Chip = ({
   selected: boolean;
   onPress: () => void;
 }) => {
-  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[
-        styles.chip,
-        {
-          borderColor: selected ? colors.primary : colors.borderStrong,
-          backgroundColor: selected ? colors.primarySoft : colors.inputBg,
-        },
-      ]}
+      hitSlop={4}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+      style={[styles.chip, selected && styles.chipSelected]}
     >
-      <Text
-        style={{
-          color: selected ? colors.accentTextDeep : colors.textSecondary,
-          fontWeight: selected ? "700" : "600",
-          fontSize: 13,
-        }}
-      >
-        {label}
-      </Text>
+      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
     </Pressable>
   );
 };
 
-const MoneyField = ({
-  label,
-  hint,
-  symbol,
-  value,
-  onChangeText,
-  placeholder,
-}: {
+interface OptionRowProps {
   label: string;
-  hint?: string;
-  symbol: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-}) => {
-  const { colors } = useTheme();
-  return (
-    <View>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
-      <View style={[styles.inputWrap, { borderColor: colors.borderStrong, backgroundColor: colors.inputBg }]}>
-        <Text style={[styles.prefix, { color: colors.text }]}>{symbol}</Text>
-        <TextInput
-          keyboardType="decimal-pad"
-          value={value}
-          onChangeText={(next) => onChangeText(formatGroupedNumberInput(next))}
-          style={[styles.bareInput, { color: colors.text }]}
-          placeholder={placeholder}
-          placeholderTextColor={colors.textMuted}
-        />
-      </View>
-      {hint ? (
-        <Text style={[styles.linkHint, { color: colors.textMuted }]}>{hint}</Text>
-      ) : null}
-    </View>
-  );
-};
+  /** What is set, or `null` to offer adding it. */
+  value: string | null;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
 
-const LinkedProfilePicker = ({
-  profiles,
-  selectedId,
-  onSelectNone,
-  onSelectProfile,
-}: {
-  profiles: SavedLoanProfile[];
-  selectedId: string | null;
-  onSelectNone: () => void;
-  onSelectProfile: (profile: SavedLoanProfile) => void;
-}) => {
+const OptionRow = ({ label, value, open, onToggle, children }: OptionRowProps) => {
+  const styles = useStyles();
   const { colors } = useTheme();
   const t = useTranslation();
-  const [open, setOpen] = useState(false);
-  const noneSelected = isNoneLinked(selectedId);
-  const selectedName =
-    profiles.find((item) => item.id === selectedId)?.name ?? t("common.none");
-
-  if (profiles.length <= PROFILE_CHIP_LIMIT) {
-    return (
-      <View style={styles.chipWrap}>
-        <Chip label={t("common.none")} selected={noneSelected} onPress={onSelectNone} />
-        {profiles.map((profile) => (
-          <Chip
-            key={profile.id}
-            label={profile.name}
-            selected={selectedId === profile.id}
-            onPress={() => onSelectProfile(profile)}
-          />
-        ))}
-      </View>
-    );
-  }
-
+  const shown = value ?? t("common.add");
   return (
-    <View>
+    <View style={styles.option}>
       <Pressable
-        onPress={() => setOpen(true)}
-        style={[
-          styles.dropdownButton,
-          {
-            borderColor: colors.borderStrong,
-            backgroundColor: colors.inputBg,
-          },
-        ]}
+        onPress={onToggle}
+        style={styles.optionHead}
         accessibilityRole="button"
-        accessibilityLabel={t("editor.linkedProfileA11y", { name: selectedName })}
+        accessibilityLabel={`${label}: ${shown}`}
+        accessibilityState={{ expanded: open }}
       >
-        <Text style={[styles.dropdownText, { color: colors.text }]} numberOfLines={1}>
-          {selectedName}
+        <Text style={styles.optionLabel}>{label}</Text>
+        <Text
+          style={[styles.optionValue, value == null && styles.optionAdd]}
+          numberOfLines={1}
+        >
+          {shown}
         </Text>
-        <Ionicons name="chevron-down" size={18} color={colors.accentTextStrong} />
+        <Ionicons
+          name={open ? "chevron-up" : "chevron-down"}
+          size={18}
+          color={colors.textMuted}
+        />
       </Pressable>
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <ModalPage style={{ backgroundColor: colors.card }}>
-          <Text style={[styles.modalTitle, { color: colors.text }]}>{t("editor.linkSavedLoan")}</Text>
-          <Pressable
-            onPress={() => {
-              onSelectNone();
-              setOpen(false);
-            }}
-            style={[
-              styles.modalRow,
-              {
-                borderColor: noneSelected ? colors.primary : colors.border,
-                backgroundColor: noneSelected ? colors.primarySoft : colors.inputBg,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.modalRowTitle,
-                { color: noneSelected ? colors.accentTextDeep : colors.text },
-              ]}
-            >
-              None
-            </Text>
-            <Text style={[styles.modalRowHint, { color: colors.textMuted }]}>
-              Clear linked loan fields
-            </Text>
-          </Pressable>
-          <FlatList
-            data={profiles}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.modalList}
-            renderItem={({ item }) => {
-              const selected = selectedId === item.id;
-              const summary = buildSavedProfileCardSummary(item);
-              return (
-                <Pressable
-                  onPress={() => {
-                    onSelectProfile(item);
-                    setOpen(false);
-                  }}
-                  style={[
-                    styles.modalRow,
-                    {
-                      borderColor: selected ? colors.primary : colors.border,
-                      backgroundColor: selected
-                        ? colors.primarySoft
-                        : colors.inputBg,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.modalRowTitle,
-                      { color: selected ? colors.accentTextDeep : colors.text },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item.name}
-                  </Text>
-                  <Text style={[styles.modalRowHint, { color: colors.textMuted }]}>
-                    {summary.headline}
-                  </Text>
-                  {summary.tags.length > 0 ? (
-                    <Text
-                      style={[styles.modalRowHint, { color: colors.textMuted }]}
-                      numberOfLines={2}
-                    >
-                      {summary.tags.join(" · ")}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              );
-            }}
-          />
-          <Pressable
-            onPress={() => setOpen(false)}
-            style={[styles.modalClose, { backgroundColor: colors.primary }]}
-          >
-            <Text style={[styles.modalCloseText, { color: colors.textInverse }]}>
-              Close
-            </Text>
-          </Pressable>
-        </ModalPage>
-      </Modal>
+      {open ? <View style={styles.optionBody}>{children}</View> : null}
     </View>
   );
 };
 
 export const ReminderEditorScreen = ({
+  isNew,
   initialReminder,
   savedProfiles,
   notificationsSupported,
@@ -303,7 +181,9 @@ export const ReminderEditorScreen = ({
   onRequestEnableNotifications,
 }: ReminderEditorScreenProps) => {
   const { colors } = useTheme();
+  const styles = useStyles();
   const t = useTranslation();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState(initialReminder.name);
   const [linkedProfileId, setLinkedProfileId] = useState<string | null>(
     initialReminder.linkedProfileId ?? null
@@ -312,10 +192,10 @@ export const ReminderEditorScreen = ({
   const [originalAmount, setOriginalAmount] = useState(
     formatGroupedNumberValueOrBlank(initialReminder.originalAmount)
   );
+  // What is already paid is kept as its own figure, so correcting the original
+  // amount moves what is still owing with it.
   const [alreadyPaid, setAlreadyPaid] = useState(
-    formatGroupedNumberValueOrBlank(
-      Math.max(0, initialReminder.originalAmount - initialReminder.remainingBalance)
-    )
+    Math.max(0, initialReminder.originalAmount - initialReminder.remainingBalance)
   );
   const [remainingBalance, setRemainingBalance] = useState(
     formatGroupedNumberValueOrBlank(initialReminder.remainingBalance)
@@ -372,52 +252,26 @@ export const ReminderEditorScreen = ({
   const [notifyLeads, setNotifyLeads] = useState<NotifyLead[]>(
     initialReminder.notifyLeads
   );
-  const [error, setError] = useState<string | null>(null);
+  const alertsOn = notificationsSupported && notificationsEnabled;
+  const [openOptions, setOpenOptions] = useState<OptionKey[]>([]);
+  // Mistakes show once saving has been tried, then update as they are put right.
+  const [attempted, setAttempted] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const cardTops = useRef({ repayments: 0, optional: 0 });
 
-  useEffect(() => {
-    setName(initialReminder.name);
-    setLinkedProfileId(initialReminder.linkedProfileId ?? null);
-    setCurrencyCode(initialReminder.currencyCode);
-    setOriginalAmount(
-      formatGroupedNumberValueOrBlank(initialReminder.originalAmount)
+  const currencyOptions = useMemo(
+    () => getAvailableCurrencies().map(({ code, label }) => ({ value: code, label })),
+    []
+  );
+  // The loan it was opened with comes first, so the chosen chip is in view.
+  const orderedProfiles = useMemo(() => {
+    const isFirst = (profile: SavedLoanProfile) =>
+      profile.id === initialReminder.linkedProfileId;
+    return [...savedProfiles].sort(
+      (left, right) => Number(isFirst(right)) - Number(isFirst(left))
     );
-    setAlreadyPaid(
-      formatGroupedNumberValueOrBlank(
-        Math.max(
-          0,
-          initialReminder.originalAmount - initialReminder.remainingBalance
-        )
-      )
-    );
-    setRemainingBalance(
-      formatGroupedNumberValueOrBlank(initialReminder.remainingBalance)
-    );
-    setInterestRate(formatNumberForInputOrBlank(initialReminder.annualInterestRatePercent));
-    setRepaymentAmount(
-      formatGroupedNumberValueOrBlank(initialReminder.repaymentAmount)
-    );
-    setRepaymentFrequency(initialReminder.repaymentFrequency);
-    setMonthlyAnchor(initialReminder.monthlyAnchor);
-    setNextPaymentIso(initialReminder.nextPaymentDate);
-    setAccountFee(formatGroupedNumberValueOrBlank(initialReminder.accountFee));
-    setAccountFeeFrequency(initialReminder.accountFeeFrequency);
-    setCustomUpcomingDates(initialReminder.customUpcomingDates);
-    setFinalPaymentDate(initialReminder.finalPaymentDate);
-    setInterestOnlyUntil(initialReminder.interestOnlyUntil);
-    setOffsetBalance(formatGroupedNumberValueOrBlank(initialReminder.offsetBalance));
-    setOffsetDepositAmount(
-      formatGroupedNumberValueOrBlank(initialReminder.offsetDeposit.amount)
-    );
-    setOffsetDepositFrequency(initialReminder.offsetDeposit.frequency);
-    setExtraAmount(
-      formatGroupedNumberValueOrBlank(initialReminder.extraRepayment.amount)
-    );
-    setExtraFrequency(initialReminder.extraRepayment.frequency);
-    setNotes(initialReminder.notes);
-    setNotificationsEnabled(initialReminder.notificationsEnabled);
-    setNotifyLeads(initialReminder.notifyLeads);
-    setError(null);
-  }, [initialReminder]);
+  }, [savedProfiles, initialReminder.linkedProfileId]);
 
   const moneySymbol = useMemo(() => getCurrencySymbol(currencyCode), [currencyCode]);
   // The field below is the repayment before any dated change; a rate change
@@ -426,18 +280,23 @@ export const ReminderEditorScreen = ({
     .filter((change) => change.repaymentAmount != null)
     .sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate))
     .pop();
-  const isNew = !initialReminder.name && initialReminder.payments.length === 0;
 
   const applyProfile = (profile: SavedLoanProfile) => {
+    // Tapping the loan already chosen would only undo what was typed since.
+    if (profile.id === linkedProfileId) {
+      return;
+    }
+    const previous = savedProfiles.find((item) => item.id === linkedProfileId);
     const draft = draftFromSavedProfile(profile, {
       ...initialReminder,
-      name: name || profile.name,
+      // A name of the user's own stays; one taken from the last loan does not.
+      name: name.trim() === previous?.name ? "" : name.trim(),
     });
     setLinkedProfileId(profile.id);
     setName(draft.name);
     setCurrencyCode(draft.currencyCode);
     setOriginalAmount(formatGroupedNumberValue(draft.originalAmount));
-    setAlreadyPaid("0");
+    setAlreadyPaid(0);
     setRemainingBalance(formatGroupedNumberValue(draft.remainingBalance));
     setInterestRate(formatNumberForInput(draft.annualInterestRatePercent));
     setRepaymentAmount(formatGroupedNumberValue(draft.repaymentAmount));
@@ -453,20 +312,19 @@ export const ReminderEditorScreen = ({
     setOffsetDepositFrequency(draft.offsetDeposit.frequency);
     setExtraAmount(formatGroupedNumberValueOrBlank(draft.extraRepayment.amount));
     setExtraFrequency(draft.extraRepayment.frequency);
-    setError(null);
   };
 
   const clearLinkedProfile = () => {
-    if (isNoneLinked(linkedProfileId)) {
-      setLinkedProfileId(null);
+    setLinkedProfileId(null);
+    // A saved reminder keeps its figures: they track a real balance by now.
+    if (!linkedProfileId || !isNew) {
       return;
     }
     const empty = createEmptyReminder();
-    setLinkedProfileId(null);
     setName("");
     setCurrencyCode(empty.currencyCode);
     setOriginalAmount("");
-    setAlreadyPaid("");
+    setAlreadyPaid(0);
     setRemainingBalance("");
     setInterestRate("");
     setRepaymentAmount("");
@@ -481,37 +339,18 @@ export const ReminderEditorScreen = ({
     setOffsetDepositFrequency(empty.offsetDeposit.frequency);
     setExtraAmount("");
     setExtraFrequency(empty.extraRepayment.frequency);
-    setError(null);
   };
 
   const onChangeOriginal = (value: string) => {
-    const formatted = formatGroupedNumberInput(value);
-    setOriginalAmount(formatted);
-    const original = parseAmount(formatted);
-    const paid = parseAmount(alreadyPaid);
+    setOriginalAmount(value);
     setRemainingBalance(
-      formatGroupedNumberValue(Math.max(0, original - paid))
-    );
-  };
-
-  const onChangePaid = (value: string) => {
-    const formatted = formatGroupedNumberInput(value);
-    setAlreadyPaid(formatted);
-    const original = parseAmount(originalAmount);
-    const paid = parseAmount(formatted);
-    setRemainingBalance(
-      formatGroupedNumberValue(Math.max(0, original - paid))
+      value ? formatGroupedNumberValue(Math.max(0, parseAmount(value) - alreadyPaid)) : ""
     );
   };
 
   const onChangeRemaining = (value: string) => {
-    const formatted = formatGroupedNumberInput(value);
-    setRemainingBalance(formatted);
-    const original = parseAmount(originalAmount);
-    const remaining = parseAmount(formatted);
-    setAlreadyPaid(
-      formatGroupedNumberValue(Math.max(0, original - remaining))
-    );
+    setRemainingBalance(value);
+    setAlreadyPaid(Math.max(0, parseAmount(originalAmount) - parseAmount(value)));
   };
 
   const toggleLead = (lead: NotifyLead) => {
@@ -527,23 +366,18 @@ export const ReminderEditorScreen = ({
 
   const addCustomDate = (iso: string) => {
     setCustomUpcomingDates(normalizeCustomDates([...customUpcomingDates, iso]));
-    setError(null);
+  };
+
+  const toggleOption = (option: OptionKey) => {
+    setOpenOptions((open) =>
+      open.includes(option) ? open.filter((item) => item !== option) : [...open, option]
+    );
   };
 
   const handleNotificationToggle = async (enabled: boolean) => {
-    if (!enabled) {
-      setNotificationsEnabled(false);
-      return;
-    }
-    if (!notificationsSupported) {
-      setError(notificationUnavailableHint());
-      return;
-    }
-    const allowed = await onRequestEnableNotifications();
+    const allowed = enabled && (await onRequestEnableNotifications());
     setNotificationsEnabled(allowed);
-    if (!allowed) {
-      setError(t("editor.notificationsOff"));
-    }
+    setNotice(enabled && !allowed ? t("editor.notificationsOff") : null);
   };
 
   /** The reminder exactly as the form describes it, before validation. */
@@ -553,11 +387,11 @@ export const ReminderEditorScreen = ({
     return {
       ...initialReminder,
       name: name.trim(),
-      linkedProfileId: isNoneLinked(linkedProfileId) ? null : linkedProfileId,
+      linkedProfileId: linkedProfileId || null,
       currencyCode: currencyCode.trim().toUpperCase() || "AUD",
       originalAmount: parseAmount(originalAmount),
       remainingBalance: remaining,
-      annualInterestRatePercent: Number(interestRate),
+      annualInterestRatePercent: parseNumberInput(interestRate),
       repaymentAmount: parseAmount(repaymentAmount),
       repaymentFrequency,
       monthlyAnchor: repaymentFrequency === "monthly" ? monthlyAnchor : "onDate",
@@ -573,7 +407,7 @@ export const ReminderEditorScreen = ({
       offsetBalance: parseAmount(offsetBalance),
       offsetDeposit: toRecurringAmount(offsetDepositAmount, offsetDepositFrequency),
       extraRepayment: toRecurringAmount(extraAmount, extraFrequency),
-      notificationsEnabled: notificationsSupported ? notificationsEnabled : false,
+      notificationsEnabled: alertsOn,
       notifyLeads: notifyLeads.length > 0 ? notifyLeads : NOTIFY_LEAD_PRESETS.slice(1, 2),
       notes: notes.trim(),
       rateChanges: initialReminder.rateChanges ?? [],
@@ -592,568 +426,614 @@ export const ReminderEditorScreen = ({
       ? calculateRepaymentAfterInterestOnly({ ...draft, status: "active" })
       : null;
     if (repayment == null || repayment <= 0) {
-      setError(t("editor.workOutUnavailable"));
+      setNotice(t("editor.workOutUnavailable"));
       return;
     }
     setRepaymentAmount(formatGroupedNumberValue(repayment));
-    setError(null);
+    setNotice(null);
   };
 
-  const submit = () => {
-    const trimmedName = name.trim();
-    const original = parseAmount(originalAmount);
-    const remaining = parseAmount(remainingBalance);
-    const repayment = parseAmount(repaymentAmount);
-    const rate = Number(interestRate);
-    const nextIso = nextPaymentIso;
+  // It could not be worked out from these; once one changes, that is old news.
+  useEffect(() => {
+    setNotice(null);
+  }, [remainingBalance, interestRate, finalPaymentDate, interestOnlyUntil]);
 
-    if (!trimmedName) {
-      setError(t("editor.errorName"));
-      return;
+  const findProblem = (): Problem | null => {
+    const rate = parseNumberInput(interestRate);
+    if (!name.trim()) {
+      return { field: "name", message: t("editor.errorName") };
     }
-    if (original <= 0) {
-      setError(t("editor.errorOriginal"));
-      return;
-    }
-    if (remaining < 0) {
-      setError(t("editor.errorRemaining"));
-      return;
-    }
-    if (repayment <= 0) {
-      setError(t("editor.errorRepayment"));
-      return;
+    if (parseAmount(originalAmount) <= 0) {
+      return { field: "original", message: t("editor.errorOriginal") };
     }
     if (!Number.isFinite(rate) || rate < 0) {
-      setError(t("editor.errorRate"));
-      return;
+      return { field: "rate", message: t("editor.errorRate") };
     }
-    if (!nextIso) {
-      setError(t("editor.errorDate"));
-      return;
+    if (parseAmount(repaymentAmount) <= 0) {
+      return { field: "repayment", message: t("editor.errorRepayment") };
     }
-    if (finalPaymentDate && finalPaymentDate < nextIso) {
-      setError(t("editor.errorFinalDate"));
-      return;
+    if (!nextPaymentIso) {
+      return { field: "nextDate", message: t("editor.errorDate") };
+    }
+    if (finalPaymentDate && finalPaymentDate < nextPaymentIso) {
+      return { field: "finalDate", message: t("editor.errorFinalDate") };
     }
     if (interestOnlyUntil && finalPaymentDate && interestOnlyUntil >= finalPaymentDate) {
-      setError(t("editor.errorInterestOnlyEnd"));
-      return;
+      return { field: "interestOnly", message: t("editor.errorInterestOnlyEnd") };
     }
-
-    onSave(formReminder());
+    return null;
   };
 
+  const problem = attempted ? findProblem() : null;
+  const invalid = problem?.field;
+  const error = problem?.message ?? notice;
+
+  const submit = () => {
+    const found = findProblem();
+    if (!found) {
+      onSave(formReminder());
+      return;
+    }
+    setAttempted(true);
+    setNotice(null);
+    const { field } = found;
+    let top = 0;
+    if (field === "repayment" || field === "nextDate") {
+      top = cardTops.current.repayments;
+    } else if (field === "finalDate" || field === "interestOnly") {
+      top = cardTops.current.optional;
+      setOpenOptions((open) => (open.includes(field) ? open : [...open, field]));
+    }
+    scrollRef.current?.scrollTo({ y: Math.max(0, top - 8), animated: true });
+  };
+
+  // Hides the footer while typing: a phone keyboard leaves no room for both.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => setTyping(true));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setTyping(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+
+  const paid = parseAmount(originalAmount) - parseAmount(remainingBalance);
+  const recurring = (amount: string, frequency: RepaymentFrequency) =>
+    parseAmount(amount) > 0
+      ? t("compare.amountPerFrequency", {
+          amount: formatCurrency(parseAmount(amount), currencyCode),
+          frequency: formatFrequencyInline(frequency),
+        })
+      : null;
+  const offsetSummary =
+    [
+      parseAmount(offsetBalance) > 0
+        ? formatCurrency(parseAmount(offsetBalance), currencyCode)
+        : null,
+      parseAmount(offsetDepositAmount) > 0
+        ? `+${recurring(offsetDepositAmount, offsetDepositFrequency)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || null;
+  const datesSummary =
+    customUpcomingDates.length > 0
+      ? formatDisplayDate(customUpcomingDates[0]) +
+        (customUpcomingDates.length > 1 ? ` +${customUpcomingDates.length - 1}` : "")
+      : null;
+
+  const optionRow = (option: OptionKey, label: string, value: string | null) => ({
+    label,
+    value,
+    open: openOptions.includes(option),
+    onToggle: () => toggleOption(option),
+  });
+
+  const removeButton = (onPress: () => void) => (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" style={styles.textLink}>
+      <Text style={styles.removeText}>{t("common.remove")}</Text>
+    </Pressable>
+  );
+
   return (
-    <View style={[styles.page, { backgroundColor: colors.page }]}>
+    <View style={styles.page}>
       <ScreenHeader
         title={isNew ? t("editor.titleNew") : t("editor.titleEdit")}
         onBack={onBack}
         style={styles.header}
       />
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.disclaimer, { color: colors.textMuted }]}>
-          {REMINDER_DISCLAIMER()}
-        </Text>
-
-        {savedProfiles.length > 0 ? (
-          <View>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              {t("editor.linkProfileLabel")}
-            </Text>
-            <LinkedProfilePicker
-              profiles={savedProfiles}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        style={styles.flex}
+      >
+        {orderedProfiles.length > 0 ? (
+          <View style={styles.source}>
+            <Text style={styles.label}>{t("editor.linkProfileLabel")}</Text>
+            <LoanChips
+              profiles={orderedProfiles}
               selectedId={linkedProfileId}
-              onSelectNone={clearLinkedProfile}
-              onSelectProfile={applyProfile}
+              onSelect={(profile) =>
+                profile ? applyProfile(profile) : clearLinkedProfile()
+              }
             />
-            <Text style={[styles.linkHint, { color: colors.textMuted }]}>
-              {t("editor.linkProfileHint")}
-            </Text>
           </View>
         ) : null}
 
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.name")}</Text>
-        <TextInput
-          style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.borderStrong }]}
-          value={name}
-          onChangeText={setName}
-          placeholder={t("editor.namePlaceholder")}
-          placeholderTextColor={colors.textMuted}
-        />
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.currencyCode")}</Text>
-        <TextInput
-          autoCapitalize="characters"
-          style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.borderStrong }]}
-          value={currencyCode}
-          onChangeText={setCurrencyCode}
-          placeholder={t("editor.currencyPlaceholder")}
-          placeholderTextColor={colors.textMuted}
-        />
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.originalAmount")}</Text>
-        <View style={[styles.inputWrap, { borderColor: colors.borderStrong, backgroundColor: colors.inputBg }]}>
-          <Text style={[styles.prefix, { color: colors.text }]}>{moneySymbol}</Text>
-          <TextInput
-            keyboardType="decimal-pad"
-            value={originalAmount}
-            onChangeText={onChangeOriginal}
-            style={[styles.bareInput, { color: colors.text }]}
-            placeholder={t("editor.originalPlaceholder")}
-            placeholderTextColor={colors.textMuted}
+        <ToolCard>
+          <Text style={styles.cardTitle}>{t("editor.sectionLoan")}</Text>
+          <ToolField
+            text
+            label={t("editor.name")}
+            value={name}
+            onChange={setName}
+            placeholder={t("editor.namePlaceholder")}
+            invalid={invalid === "name"}
           />
-        </View>
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.alreadyPaid")}</Text>
-        <View style={[styles.inputWrap, { borderColor: colors.borderStrong, backgroundColor: colors.inputBg }]}>
-          <Text style={[styles.prefix, { color: colors.text }]}>{moneySymbol}</Text>
-          <TextInput
-            keyboardType="decimal-pad"
-            value={alreadyPaid}
-            onChangeText={onChangePaid}
-            style={[styles.bareInput, { color: colors.text }]}
-            placeholder={t("editor.alreadyPaidPlaceholder")}
-            placeholderTextColor={colors.textMuted}
-          />
-        </View>
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.remainingBalance")}</Text>
-        <View style={[styles.inputWrap, { borderColor: colors.borderStrong, backgroundColor: colors.inputBg }]}>
-          <Text style={[styles.prefix, { color: colors.text }]}>{moneySymbol}</Text>
-          <TextInput
-            keyboardType="decimal-pad"
-            value={remainingBalance}
-            onChangeText={onChangeRemaining}
-            style={[styles.bareInput, { color: colors.text }]}
-            placeholder={t("editor.remainingPlaceholder")}
-            placeholderTextColor={colors.textMuted}
-          />
-        </View>
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.annualRate")}</Text>
-        <TextInput
-          keyboardType="decimal-pad"
-          style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.borderStrong }]}
-          value={interestRate}
-          onChangeText={setInterestRate}
-          placeholder={t("editor.ratePlaceholder")}
-          placeholderTextColor={colors.textMuted}
-        />
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          {interestOnlyUntil
-            ? t("editor.repaymentAfterInterestOnly")
-            : t("editor.repaymentEachCycle")}
-        </Text>
-        <View style={[styles.inputWrap, { borderColor: colors.borderStrong, backgroundColor: colors.inputBg }]}>
-          <Text style={[styles.prefix, { color: colors.text }]}>{moneySymbol}</Text>
-          <TextInput
-            keyboardType="decimal-pad"
-            value={repaymentAmount}
-            onChangeText={(value) => setRepaymentAmount(formatGroupedNumberInput(value))}
-            style={[styles.bareInput, { color: colors.text }]}
-            placeholder={t("editor.repaymentPlaceholder")}
-            placeholderTextColor={colors.textMuted}
-          />
-        </View>
-        {interestOnlyUntil ? (
-          <Text style={[styles.linkHint, { color: colors.textMuted }]}>
-            {t("editor.repaymentAfterInterestOnlyHint")}
-          </Text>
-        ) : null}
-        {interestOnlyUntil && finalPaymentDate ? (
-          <Pressable
-            onPress={workOutRepaymentAfterInterestOnly}
-            style={styles.clearLink}
-            accessibilityRole="button"
-          >
-            <Text style={{ color: colors.accentTextStrong, fontWeight: "700" }}>
-              {t("editor.workOutRepayment")}
+          <ToolFieldRow>
+            <ToolField
+              money
+              label={t("editor.originalAmount")}
+              prefix={moneySymbol}
+              value={originalAmount}
+              onChange={onChangeOriginal}
+              invalid={invalid === "original"}
+            />
+            <ToolField
+              money
+              label={t("editor.remainingBalance")}
+              prefix={moneySymbol}
+              value={remainingBalance}
+              onChange={onChangeRemaining}
+            />
+          </ToolFieldRow>
+          {paid > 0 ? (
+            <Text style={styles.hint}>
+              {t("editor.alreadyPaid", { amount: formatCurrency(paid, currencyCode) })}
             </Text>
-          </Pressable>
-        ) : null}
-        {latestDatedRepayment?.repaymentAmount != null ? (
-          <Text style={[styles.linkHint, { color: colors.textMuted }]}>
-            {t("editor.repaymentOverridden", {
-              date: formatDisplayDate(latestDatedRepayment.effectiveDate),
-              amount: formatCurrency(latestDatedRepayment.repaymentAmount, currencyCode),
-            })}
-          </Text>
-        ) : null}
+          ) : null}
+          <ToolFieldRow>
+            <ToolField
+              label={t("editor.annualRate")}
+              suffix="%"
+              value={interestRate}
+              onChange={setInterestRate}
+              placeholder="0"
+              invalid={invalid === "rate"}
+            />
+            <View style={styles.half}>
+              <PickerField
+                label={t("loanForm.currency")}
+                title={t("loanForm.selectCurrency")}
+                searchLabel={t("loanForm.currencySearchPlaceholder")}
+                options={currencyOptions}
+                value={currencyCode}
+                onChange={setCurrencyCode}
+              />
+            </View>
+          </ToolFieldRow>
+        </ToolCard>
 
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.repaymentFrequency")}</Text>
-        <FrequencySelector
-          value={repaymentFrequency}
-          onChange={setRepaymentFrequency}
-          accessibilityLabel={t("editor.repaymentFrequency")}
-        />
+        <View
+          onLayout={(event) => {
+            cardTops.current.repayments = event.nativeEvent.layout.y;
+          }}
+        >
+          <ToolCard>
+            <Text style={styles.cardTitle}>{t("editor.sectionRepayments")}</Text>
+            <ToolFieldRow>
+              <ToolField
+                money
+                label={t("editor.repaymentEachCycle")}
+                prefix={moneySymbol}
+                value={repaymentAmount}
+                onChange={setRepaymentAmount}
+                invalid={invalid === "repayment"}
+              />
+              <View style={styles.half}>
+                <Text style={styles.label} numberOfLines={1}>
+                  {t("editor.nextRepaymentDate")}
+                </Text>
+                <DatePickerField
+                  label={t("editor.nextRepaymentDate")}
+                  value={nextPaymentIso}
+                  onChange={setNextPaymentIso}
+                  invalid={invalid === "nextDate"}
+                />
+              </View>
+            </ToolFieldRow>
+            {interestOnlyUntil ? (
+              <Text style={styles.hint}>{t("editor.repaymentAfterInterestOnlyHint")}</Text>
+            ) : null}
+            {interestOnlyUntil && finalPaymentDate ? (
+              <Pressable
+                onPress={workOutRepaymentAfterInterestOnly}
+                hitSlop={8}
+                style={styles.textLink}
+                accessibilityRole="button"
+              >
+                <Text style={styles.linkText}>{t("editor.workOutRepayment")}</Text>
+              </Pressable>
+            ) : null}
+            {latestDatedRepayment?.repaymentAmount != null ? (
+              <Text style={styles.hint}>
+                {t("editor.repaymentOverridden", {
+                  date: formatDisplayDate(latestDatedRepayment.effectiveDate),
+                  amount: formatCurrency(latestDatedRepayment.repaymentAmount, currencyCode),
+                })}
+              </Text>
+            ) : null}
+            <FrequencySelector
+              value={repaymentFrequency}
+              onChange={setRepaymentFrequency}
+              accessibilityLabel={t("editor.repaymentFrequency")}
+            />
+            {repaymentFrequency === "monthly" ? (
+              <View>
+                <Text style={styles.label}>{t("editor.monthlyTiming")}</Text>
+                <SegmentedOptions
+                  options={MONTHLY_ANCHORS.map((anchor) => ({
+                    value: anchor,
+                    label: t(`editor.timing.${anchor}`),
+                  }))}
+                  value={monthlyAnchor}
+                  onChange={setMonthlyAnchor}
+                  accessibilityLabel={t("editor.monthlyTiming")}
+                  equalWidths
+                />
+              </View>
+            ) : null}
+          </ToolCard>
+        </View>
 
-        {repaymentFrequency === "monthly" ? (
-          <>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.monthlyTiming")}</Text>
+        <ToolCard>
+          <View style={styles.switchRow}>
+            <Text style={[styles.cardTitle, styles.flex]}>
+              {t("editor.enableNotifications")}
+            </Text>
+            <Switch
+              value={alertsOn}
+              onValueChange={(value) => {
+                handleNotificationToggle(value).catch(() => {});
+              }}
+              disabled={!notificationsSupported}
+              trackColor={{ false: colors.switchTrackOff, true: colors.switchTrackOn }}
+              thumbColor={colors.switchThumb}
+              accessibilityLabel={t("editor.enableNotifications")}
+            />
+          </View>
+          {!notificationsSupported ? (
+            <Text style={styles.hint}>{notificationUnavailableHint()}</Text>
+          ) : null}
+          {alertsOn ? (
             <View style={styles.chipWrap}>
-              {MONTHLY_ANCHORS.map((item) => (
+              {NOTIFY_LEAD_PRESETS.map((lead) => (
                 <Chip
-                  key={item}
-                  label={formatMonthAnchorLabel(item)}
-                  selected={monthlyAnchor === item}
-                  onPress={() => setMonthlyAnchor(item)}
+                  key={leadKey(lead)}
+                  label={formatLeadLabel(lead)}
+                  selected={notifyLeads.some((item) => leadKey(item) === leadKey(lead))}
+                  onPress={() => toggleLead(lead)}
                 />
               ))}
             </View>
-          </>
-        ) : null}
+          ) : null}
+        </ToolCard>
 
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.nextRepaymentDate")}</Text>
-        <DatePickerField
-          value={nextPaymentIso}
-          onChange={setNextPaymentIso}
-          placeholderKey="editor.nextDatePlaceholder"
-        />
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.finalRepaymentDate")}</Text>
-        <DatePickerField
-          value={finalPaymentDate}
-          onChange={(iso) => {
-            setFinalPaymentDate(iso);
-            setError(null);
+        <View
+          onLayout={(event) => {
+            cardTops.current.optional = event.nativeEvent.layout.y;
           }}
-          placeholderKey="editor.finalDatePlaceholder"
-        />
-        {finalPaymentDate ? (
-          <Pressable onPress={() => setFinalPaymentDate(null)} style={styles.clearLink}>
-            <Text style={{ color: colors.danger, fontWeight: "700" }}>{t("common.remove")}</Text>
-          </Pressable>
-        ) : null}
-        <Text style={[styles.linkHint, { color: colors.textMuted }]}>
-          {t("editor.finalDateHint")}
-        </Text>
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          {t("editor.interestOnlyUntil")}
-        </Text>
-        <DatePickerField
-          value={interestOnlyUntil}
-          onChange={(iso) => {
-            setInterestOnlyUntil(iso);
-            setError(null);
-          }}
-          placeholderKey="editor.interestOnlyPlaceholder"
-        />
-        {interestOnlyUntil ? (
-          <Pressable onPress={() => setInterestOnlyUntil(null)} style={styles.clearLink}>
-            <Text style={{ color: colors.danger, fontWeight: "700" }}>{t("common.remove")}</Text>
-          </Pressable>
-        ) : null}
-        <Text style={[styles.linkHint, { color: colors.textMuted }]}>
-          {t("editor.interestOnlyHint")}
-        </Text>
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.accountFee")}</Text>
-        <View style={[styles.inputWrap, { borderColor: colors.borderStrong, backgroundColor: colors.inputBg }]}>
-          <Text style={[styles.prefix, { color: colors.text }]}>{moneySymbol}</Text>
-          <TextInput
-            keyboardType="decimal-pad"
-            value={accountFee}
-            onChangeText={(value) => setAccountFee(formatGroupedNumberInput(value))}
-            style={[styles.bareInput, { color: colors.text }]}
-            placeholder={t("editor.accountFeePlaceholder")}
-            placeholderTextColor={colors.textMuted}
-          />
-        </View>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.feeFrequency")}</Text>
-        <FrequencySelector
-          value={accountFeeFrequency}
-          onChange={setAccountFeeFrequency}
-          accessibilityLabel={t("editor.feeFrequency")}
-        />
-
-        <Text style={[styles.sectionTitle, { color: colors.accentText }]}>
-          {t("editor.offsetAndExtra")}
-        </Text>
-        <Text style={[styles.linkHint, { color: colors.textMuted }]}>
-          {t("editor.offsetAndExtraHint")}
-        </Text>
-        <MoneyField
-          label={t("editor.offsetBalance")}
-          hint={t("editor.offsetBalanceHint")}
-          symbol={moneySymbol}
-          value={offsetBalance}
-          onChangeText={setOffsetBalance}
-          placeholder={t("editor.optionalAmountPlaceholder")}
-        />
-        <MoneyField
-          label={t("editor.offsetDeposit")}
-          symbol={moneySymbol}
-          value={offsetDepositAmount}
-          onChangeText={setOffsetDepositAmount}
-          placeholder={t("editor.optionalAmountPlaceholder")}
-        />
-        {parseAmount(offsetDepositAmount) > 0 ? (
-          <FrequencySelector
-            style={styles.frequencyBelowField}
-            value={offsetDepositFrequency}
-            onChange={setOffsetDepositFrequency}
-            accessibilityLabel={t("editor.offsetDeposit")}
-          />
-        ) : null}
-        <MoneyField
-          label={t("editor.extraRepayment")}
-          hint={t("editor.extraRepaymentHint")}
-          symbol={moneySymbol}
-          value={extraAmount}
-          onChangeText={setExtraAmount}
-          placeholder={t("editor.optionalAmountPlaceholder")}
-        />
-        {parseAmount(extraAmount) > 0 ? (
-          <FrequencySelector
-            style={styles.frequencyBelowField}
-            value={extraFrequency}
-            onChange={setExtraFrequency}
-            accessibilityLabel={t("editor.extraRepayment")}
-          />
-        ) : null}
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.extraDates")}</Text>
-        <DatePickerField
-          value={null}
-          placeholderKey="editor.addAnotherDate"
-          onChange={addCustomDate}
-        />
-        {customUpcomingDates.map((date) => (
-          <View key={date} style={styles.customDateRow}>
-            <Text style={{ color: colors.text, fontWeight: "600" }}>
-              {formatDisplayDate(date)}
-            </Text>
-            <Pressable
-              onPress={() =>
-                setCustomUpcomingDates(customUpcomingDates.filter((item) => item !== date))
-              }
-            >
-              <Text style={{ color: colors.danger, fontWeight: "700" }}>{t("common.remove")}</Text>
-            </Pressable>
-          </View>
-        ))}
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.notes")}</Text>
-        <TextInput
-          style={[styles.input, { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.borderStrong }]}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder={t("editor.notesPlaceholder")}
-          placeholderTextColor={colors.textMuted}
-        />
-
-        <View style={styles.switchRow}>
-          <View style={styles.flex}>
-            <Text style={[styles.switchLabel, { color: colors.text }]}>{t("editor.enableNotifications")}</Text>
-            {!notificationsSupported ? (
-              <Text style={{ color: colors.textMuted, fontWeight: "600", marginTop: 4 }}>
-                {notificationUnavailableHint()}
-              </Text>
-            ) : null}
-          </View>
-          <Switch
-            value={notificationsEnabled}
-            onValueChange={(value) => {
-              handleNotificationToggle(value).catch(() => {});
-            }}
-            disabled={!notificationsSupported}
-            trackColor={{ false: colors.switchTrackOff, true: colors.switchTrackOn }}
-            thumbColor={colors.switchThumb}
-          />
-        </View>
-
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t("editor.alertMe")}</Text>
-        <View style={styles.chipWrap}>
-          {NOTIFY_LEAD_PRESETS.map((lead) => (
-            <Chip
-              key={leadKey(lead)}
-              label={formatLeadLabel(lead)}
-              selected={notifyLeads.some((item) => leadKey(item) === leadKey(lead))}
-              onPress={() => toggleLead(lead)}
-            />
-          ))}
-        </View>
-
-        {error ? <Text style={[styles.error, { color: colors.errorText }]}>{error}</Text> : null}
-
-        <Pressable
-          style={[styles.saveButton, { backgroundColor: colors.primary }]}
-          onPress={submit}
         >
-          <Text style={[styles.saveButtonText, { color: colors.textInverse }]}>{t("editor.save")}</Text>
-        </Pressable>
+          <ToolCard>
+            <View>
+              <Text style={styles.cardTitle}>{t("editor.sectionOptional")}</Text>
+              <Text style={[styles.hint, styles.cardHint]}>
+                {t("editor.sectionOptionalHint")}
+              </Text>
+            </View>
+            <View>
+              <OptionRow
+                {...optionRow("fee", t("editor.accountFee"), recurring(accountFee, accountFeeFrequency))}
+              >
+                <ToolField
+                  money
+                  label={t("editor.amount")}
+                  prefix={moneySymbol}
+                  value={accountFee}
+                  onChange={setAccountFee}
+                  placeholder="0"
+                />
+                <FrequencySelector
+                  value={accountFeeFrequency}
+                  onChange={setAccountFeeFrequency}
+                  accessibilityLabel={t("editor.feeFrequency")}
+                />
+              </OptionRow>
+
+              <OptionRow
+                {...optionRow("extra", t("editor.extraRepayment"), recurring(extraAmount, extraFrequency))}
+              >
+                <ToolField
+                  money
+                  label={t("editor.amount")}
+                  prefix={moneySymbol}
+                  value={extraAmount}
+                  onChange={setExtraAmount}
+                  placeholder="0"
+                />
+                <FrequencySelector
+                  value={extraFrequency}
+                  onChange={setExtraFrequency}
+                  accessibilityLabel={t("editor.extraRepayment")}
+                />
+                <Text style={styles.hint}>{t("editor.extraRepaymentHint")}</Text>
+              </OptionRow>
+
+              <OptionRow {...optionRow("offset", t("profileTag.offset"), offsetSummary)}>
+                <ToolFieldRow>
+                  <ToolField
+                    money
+                    label={t("editor.offsetBalance")}
+                    prefix={moneySymbol}
+                    value={offsetBalance}
+                    onChange={setOffsetBalance}
+                    placeholder="0"
+                  />
+                  <ToolField
+                    money
+                    label={t("editor.offsetDeposit")}
+                    prefix={moneySymbol}
+                    value={offsetDepositAmount}
+                    onChange={setOffsetDepositAmount}
+                    placeholder="0"
+                  />
+                </ToolFieldRow>
+                {parseAmount(offsetDepositAmount) > 0 ? (
+                  <FrequencySelector
+                    value={offsetDepositFrequency}
+                    onChange={setOffsetDepositFrequency}
+                    accessibilityLabel={t("editor.offsetDeposit")}
+                  />
+                ) : null}
+                <Text style={styles.hint}>{t("editor.offsetBalanceHint")}</Text>
+              </OptionRow>
+
+              <OptionRow
+                {...optionRow(
+                  "interestOnly",
+                  t("editor.interestOnlyUntil"),
+                  interestOnlyUntil ? formatDisplayDate(interestOnlyUntil) : null
+                )}
+              >
+                <DatePickerField
+                  value={interestOnlyUntil}
+                  onChange={setInterestOnlyUntil}
+                  placeholderKey="editor.interestOnlyPlaceholder"
+                  invalid={invalid === "interestOnly"}
+                />
+                {interestOnlyUntil ? removeButton(() => setInterestOnlyUntil(null)) : null}
+                <Text style={styles.hint}>{t("editor.interestOnlyHint")}</Text>
+              </OptionRow>
+
+              <OptionRow
+                {...optionRow(
+                  "finalDate",
+                  t("editor.finalRepaymentDate"),
+                  finalPaymentDate ? formatDisplayDate(finalPaymentDate) : null
+                )}
+              >
+                <DatePickerField
+                  value={finalPaymentDate}
+                  onChange={setFinalPaymentDate}
+                  placeholderKey="editor.finalDatePlaceholder"
+                  invalid={invalid === "finalDate"}
+                />
+                {finalPaymentDate ? removeButton(() => setFinalPaymentDate(null)) : null}
+                <Text style={styles.hint}>{t("editor.finalDateHint")}</Text>
+              </OptionRow>
+
+              <OptionRow {...optionRow("dates", t("editor.extraDates"), datesSummary)}>
+                {customUpcomingDates.map((date) => (
+                  <View key={date} style={styles.dateRow}>
+                    <Text style={styles.dateText}>{formatDisplayDate(date)}</Text>
+                    {removeButton(() =>
+                      setCustomUpcomingDates(
+                        customUpcomingDates.filter((item) => item !== date)
+                      )
+                    )}
+                  </View>
+                ))}
+                <DatePickerField
+                  value={null}
+                  placeholderKey="editor.addAnotherDate"
+                  onChange={addCustomDate}
+                />
+              </OptionRow>
+
+              <OptionRow {...optionRow("notes", t("editor.notes"), notes.trim() || null)}>
+                <ToolField
+                  text
+                  label={t("editor.notes")}
+                  value={notes}
+                  onChange={setNotes}
+                  placeholder={t("editor.notesPlaceholder")}
+                />
+              </OptionRow>
+            </View>
+          </ToolCard>
+        </View>
+
+        <Text style={styles.disclaimer}>{REMINDER_DISCLAIMER()}</Text>
       </ScrollView>
+
+      {typing ? null : (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {error}
+            </Text>
+          ) : null}
+          <ToolButton label={t("editor.save")} onPress={submit} />
+        </View>
+      )}
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-  },
-  header: {
-    marginHorizontal: 16,
-    marginTop: 8,
-  },
-  scroll: {
-    padding: 16,
-    paddingTop: 8,
-    paddingBottom: 32,
-  },
-  disclaimer: {
-    fontWeight: "600",
-    marginBottom: 14,
-  },
-  label: {
-    marginTop: 12,
-    marginBottom: 6,
-    fontWeight: "600",
-  },
-  linkHint: {
-    marginTop: 8,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "600",
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  inputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderRadius: 10,
-  },
-  prefix: {
-    paddingLeft: 12,
-    fontWeight: "700",
-  },
-  bareInput: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  chipWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  frequencyBelowField: {
-    marginTop: 8,
-  },
-  sectionTitle: {
-    marginTop: 22,
-    fontSize: 16,
-    fontWeight: "800",
-  },
-  clearLink: {
-    alignSelf: "flex-start",
-    marginTop: 6,
-  },
-  chip: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  dropdownButton: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  dropdownText: {
-    flex: 1,
-    fontWeight: "600",
-    fontSize: 15,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    marginBottom: 12,
-  },
-  modalList: {
-    paddingBottom: 16,
-  },
-  modalRow: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
-  modalRowTitle: {
-    fontWeight: "700",
-  },
-  modalRowHint: {
-    marginTop: 2,
-    fontWeight: "600",
-    fontSize: 12,
-  },
-  modalClose: {
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  modalCloseText: {
-    fontWeight: "700",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  flex: {
-    flex: 1,
-  },
-  smallButton: {
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  smallButtonText: {
-    fontWeight: "700",
-  },
-  customDateRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 8,
-  },
-  switchRow: {
-    marginTop: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  switchLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  error: {
-    marginTop: 12,
-    fontWeight: "600",
-  },
-  saveButton: {
-    marginTop: 18,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  saveButtonText: {
-    fontWeight: "700",
-    fontSize: 16,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    page: {
+      flex: 1,
+      backgroundColor: colors.page,
+    },
+    flex: {
+      flex: 1,
+    },
+    half: {
+      flex: 1,
+      minWidth: 0,
+    },
+    header: {
+      marginHorizontal: 16,
+      marginTop: 8,
+    },
+    scroll: {
+      padding: 16,
+      paddingTop: 8,
+      gap: 12,
+    },
+    source: {
+      gap: 2,
+    },
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: "800",
+      color: colors.text,
+    },
+    cardHint: {
+      marginTop: 4,
+    },
+    // The same as a ToolField's label, for the fields that are not one.
+    label: {
+      marginBottom: 6,
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    hint: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    textLink: {
+      alignSelf: "flex-start",
+    },
+    linkText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.accentTextStrong,
+    },
+    removeText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.danger,
+    },
+    chipWrap: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    chip: {
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderColor: colors.borderStrong,
+      backgroundColor: colors.inputBg,
+    },
+    chipSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+    },
+    chipText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.textSecondary,
+    },
+    chipTextSelected: {
+      fontWeight: "700",
+      color: colors.accentTextDeep,
+    },
+    switchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    option: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    optionHead: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 48,
+      paddingVertical: 8,
+    },
+    optionLabel: {
+      flexShrink: 0,
+      maxWidth: "60%",
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    optionValue: {
+      flex: 1,
+      textAlign: "right",
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    optionAdd: {
+      color: colors.accentTextStrong,
+    },
+    optionBody: {
+      gap: 12,
+      paddingBottom: 14,
+    },
+    dateRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    dateText: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    disclaimer: {
+      paddingHorizontal: 4,
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.textMuted,
+    },
+    footer: {
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      backgroundColor: colors.card,
+    },
+    error: {
+      fontSize: 14,
+      lineHeight: 19,
+      fontWeight: "600",
+      color: colors.errorText,
+    },
+  });

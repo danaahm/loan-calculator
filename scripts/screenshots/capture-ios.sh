@@ -38,6 +38,10 @@ udid=$(xcrun simctl list devices available -j | node -e '
   console.log(found[0].udid);
 ' "$pattern")
 
+# Two simulators at once are too much for a CI Mac, so this one is always shut
+# down at the end, also when something fails.
+trap 'xcrun simctl shutdown "$udid" 2>/dev/null || true' EXIT
+
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl ui "$udid" appearance light
@@ -60,14 +64,51 @@ mkdir -p "$out"
 # Maestro only writes screenshots inside its own output folder, so they are
 # copied out of it afterwards.
 maestro_out=$(mktemp -d)
-if ! maestro --device "$udid" test --test-output-dir "$maestro_out" "$here/tour.yaml"; then
+last=$(sed -n 's/^- takeScreenshot: *//p' "$here/tour.yaml" | tail -1 | tr -d '\r')
+
+# Runs a command for at most this many seconds. Maestro can finish the tour and
+# then never exit, so a minute after the last screenshot it counts as done.
+limited() {
+  local limit=$1 waited=0 finished=0 pid
+  shift
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ -n "$(find "$maestro_out" -name "$last.png")" ]; then
+      finished=$((finished + POLL))
+    fi
+    if [ "$finished" -ge "$SETTLE" ] || [ "$waited" -ge "$limit" ]; then
+      pkill -P "$pid" 2>/dev/null || true
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      [ "$finished" -ge "$SETTLE" ]
+      return
+    fi
+    sleep "$POLL"
+    waited=$((waited + POLL))
+  done
+  wait "$pid"
+}
+POLL=5
+SETTLE=60
+
+copy_screenshots() {
+  find "$maestro_out" -name '[0-9][0-9]-*.png' -exec cp {} "$out" \;
+}
+
+# A second try, because Maestro's driver may not start on a simulator that is
+# still busy with its first boot.
+for attempt in 1 2; do
+  if limited "${TOUR_LIMIT:-900}" maestro --device "$udid" test --test-output-dir "$maestro_out" "$here/tour.yaml"; then
+    copy_screenshots
+    rm -f "$out"/failure*
+    ls -l "$out"
+    exit 0
+  fi
+  echo "Tour attempt $attempt failed." >&2
+  copy_screenshots
   # What was on screen, and the labels Maestro could see, for fixing the tour.
   xcrun simctl io "$udid" screenshot "$out/failure.png" || true
-  maestro --device "$udid" hierarchy > "$out/failure-hierarchy.json" || true
-  find "$maestro_out" -name '[0-9][0-9]-*.png' -exec cp {} "$out" \;
-  exit 1
-fi
-find "$maestro_out" -name '[0-9][0-9]-*.png' -exec cp {} "$out" \;
-
-xcrun simctl shutdown "$udid"
-ls -l "$out"
+  limited 90 maestro --device "$udid" hierarchy > "$out/failure-hierarchy.json" || true
+done
+exit 1

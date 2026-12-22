@@ -760,6 +760,33 @@ describe("saved profile handoff", () => {
     expect(refreshed.remainingBalance).toBe(250_000);
     expect(refreshed.nextPaymentDate).toBe(tracked.nextPaymentDate);
   });
+
+  it("refreshes the repayment along with the terms it depends on", () => {
+    const solar = (repaymentFrequency: "monthly" | "fortnightly") => ({
+      ...profile(),
+      input: loanInput({
+        amountBorrowed: 8_000,
+        annualInterestRatePercent: 0,
+        loanLengthYears: 5,
+        repaymentFrequency,
+      }),
+    });
+    const tracked = reminder({ remainingBalance: 8_000, repaymentAmount: 135.06 });
+
+    expect(refreshTermsFromProfile(tracked, solar("monthly")).repaymentAmount).toBe(133.33);
+    expect(refreshTermsFromProfile(tracked, solar("fortnightly"))).toMatchObject({
+      repaymentFrequency: "fortnightly",
+      repaymentAmount: 61.54,
+    });
+  });
+
+  it("keeps the old repayment when the saved loan has none to give", () => {
+    const refreshed = refreshTermsFromProfile(reminder({ repaymentAmount: 500 }), {
+      ...profile(),
+      input: loanInput({ amountBorrowed: 0 }),
+    });
+    expect(refreshed.repaymentAmount).toBe(500);
+  });
 });
 
 describe("repayment set by a rate change", () => {
