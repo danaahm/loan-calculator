@@ -21,7 +21,7 @@ It runs on Android and iOS, works fully offline, and stores data on the device o
 - Save, load, rename, delete, and reorder loan profiles
 - Side-by-side comparison of two saved loans
 - Unsaved work kept per loan: a new loan and each saved loan hold their own draft, so switching never loses anything
-- Tools: extra repayments (regular and one-off), borrowing power, refinance check (with break-even), payoff planner for several loans, savings goal, compare, and a basic calculator with local history
+- Tools: extra repayments (regular and one-off), borrowing power (from an income, by the lending rules of 35 countries, or from a repayment), refinance check (with break-even), payoff planner for several loans, savings goal, compare, and a basic calculator with local history
 - Repayment reminders: schedule, extra payments, rate changes, an interest-only period that switches to principal and interest when it ends, balance corrections to match the lender's figure, archive, and local notifications
 - Damaged storage protection: data the app cannot read is set aside rather than overwritten, and the user is told
 - Settings: light / dark / system theme and reminder notification preferences
@@ -53,6 +53,8 @@ It runs on Android and iOS, works fully offline, and stores data on the device o
 - `src/utils/profileCompare.ts` — saved-loan comparison
 - `src/utils/loanDrafts.ts` — unsaved work, one slot per loan
 - `src/utils/loanTools.ts` — borrowing power, refinance and extra repayment maths
+- `src/utils/incomeBorrowing.ts` — borrowing power from income, costs and debts
+- `src/utils/lendingRules.ts` — each country's lending limits, with sources and the date they were checked; review these before a release, as some change every few months
 - `src/utils/payoffPlan.ts`, `src/utils/savingsGoal.ts` — payoff order and savings goal maths
 - `src/utils/__tests__/`, `src/storage/__tests__/` — unit tests
 - `src/storage/localState.ts` — AsyncStorage helpers

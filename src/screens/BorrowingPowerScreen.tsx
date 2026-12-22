@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 
 import { FrequencySelector } from "../components/FrequencySelector";
+import { IncomeBorrowing } from "../components/IncomeBorrowing";
+import { SegmentedOptions } from "../components/SegmentedOptions";
 import {
   ToolButton,
   ToolCard,
@@ -15,6 +17,7 @@ import { useTranslation } from "../i18n/LocaleProvider";
 import { type LoanInput, type RepaymentFrequency } from "../types/loan";
 import { formatCurrencyWhole, formatPercent, getCurrencySymbol } from "../utils/format";
 import { emptyInput } from "../utils/loanDrafts";
+import { type LoansOverview } from "../utils/loanOverview";
 import { calculateBorrowingPower } from "../utils/loanTools";
 
 /**
@@ -25,15 +28,49 @@ const RATE_BUFFER_PERCENT = 3;
 
 interface BorrowingPowerScreenProps {
   currencyCode: string;
+  trackedLoans: LoansOverview[];
   onBack: () => void;
   onStartLoan: (input: LoanInput) => void;
 }
 
+/** Borrowing power two ways: from an income, or from a repayment. */
 export const BorrowingPowerScreen = ({
   currencyCode,
+  trackedLoans,
   onBack,
   onStartLoan,
 }: BorrowingPowerScreenProps) => {
+  const t = useTranslation();
+  const [mode, setMode] = useState<"income" | "repayment">("income");
+  return (
+    <ToolPage title={t("tools.borrow.title")} onBack={onBack}>
+      <SegmentedOptions
+        equalWidths
+        options={[
+          { value: "income", label: t("tools.borrow.fromIncome") },
+          { value: "repayment", label: t("tools.borrow.fromRepayment") },
+        ]}
+        value={mode}
+        onChange={setMode}
+        accessibilityLabel={t("tools.borrow.mode")}
+      />
+      {mode === "income" ? (
+        <IncomeBorrowing
+          currencyCode={currencyCode}
+          trackedLoans={trackedLoans}
+          onStartLoan={onStartLoan}
+        />
+      ) : (
+        <RepaymentBorrowing currencyCode={currencyCode} onStartLoan={onStartLoan} />
+      )}
+    </ToolPage>
+  );
+};
+
+const RepaymentBorrowing = ({
+  currencyCode,
+  onStartLoan,
+}: Pick<BorrowingPowerScreenProps, "currencyCode" | "onStartLoan">) => {
   const t = useTranslation();
   const [repayment, setRepayment] = useState("");
   const [frequency, setFrequency] = useState<RepaymentFrequency>("monthly");
@@ -56,7 +93,7 @@ export const BorrowingPowerScreen = ({
   const money = (value: number) => formatCurrencyWhole(value, currencyCode);
 
   return (
-    <ToolPage title={t("tools.borrow.title")} onBack={onBack}>
+    <>
       <ToolResult
         label={t("tools.borrow.result")}
         value={power ? money(power.amount) : t("common.emptyValue")}
@@ -109,6 +146,6 @@ export const BorrowingPowerScreen = ({
           }
         />
       ) : null}
-    </ToolPage>
+    </>
   );
 };

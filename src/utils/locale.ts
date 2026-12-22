@@ -113,6 +113,15 @@ const REGION_CURRENCY: Record<string, string> = {
   TW: "TWD", UA: "UAH", US: "USD", VN: "VND", ZA: "ZAR",
 };
 
+/** The device's region, such as "AU". `null` when the platform gives none. */
+export const detectRegionCode = (): string | null => {
+  try {
+    return Localization.getLocales()[0]?.regionCode?.toUpperCase() ?? null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Best-effort currency for the device's region, used only as the default for
  * a brand-new loan. Never overrides a stored profile or a user's choice.

@@ -69,6 +69,10 @@ export const formatCurrency = (value: number, currencyCode: string): string => {
  */
 export const formatCurrencyWhole = (value: number, currencyCode: string): string => {
   const rounded = Math.round(Number.isFinite(value) ? value : 0);
+  if (rounded < 0) {
+    // The library writes the sign apart from the number, which hides the cents.
+    return `-${formatCurrencyWhole(-rounded, currencyCode)}`;
+  }
   try {
     const [formatted, numberPart] = formatWithLibrary({
       amount: rounded,

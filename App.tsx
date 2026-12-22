@@ -1506,6 +1506,7 @@ function AppContent() {
           <SwipeBackView onBack={closeTool}>
             <BorrowingPowerScreen
               currencyCode={defaultCurrencyCode}
+              trackedLoans={loansOverview}
               onBack={closeTool}
               onStartLoan={requestNewLoan}
             />
