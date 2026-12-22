@@ -2,9 +2,7 @@ import { type BasicCalcHistoryEntry } from "../types/basicCalculator";
 import { type LoanInput, type SavedLoanProfile } from "../types/loan";
 import { type LoanReminder } from "../types/reminder";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "../types/settings";
-import { isLoanCategory } from "../utils/loanCategory";
 import { reviveDraft } from "../utils/loanDrafts";
-import { normalizeInput } from "../utils/loanMath";
 import {
   MAX_BASIC_CALC_HISTORY,
   clearLoanInput,
@@ -15,6 +13,7 @@ import {
   loadProfileEdits,
   loadSavedLoanProfiles,
   normalizeAppSettings,
+  normalizeProfile,
   normalizeReminder,
   saveAppSettings,
   saveBasicCalcHistory,
@@ -76,36 +75,6 @@ export type ParsedBackup =
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-/**
- * Saved profiles are re-read through `normalizeInput`, so a loan written by an
- * older build arrives with today's shape and a hand-edited file cannot inject
- * a half-built input into the calculator.
- */
-const normalizeProfile = (value: unknown): SavedLoanProfile | null => {
-  if (!isRecord(value)) {
-    return null;
-  }
-  const { id, name, category, input, createdAt, updatedAt } = value;
-  if (typeof id !== "string" || id.length === 0) {
-    return null;
-  }
-  if (typeof name !== "string") {
-    return null;
-  }
-  if (!isRecord(input)) {
-    return null;
-  }
-  const now = new Date().toISOString();
-  return {
-    id,
-    name,
-    ...(isLoanCategory(category) ? { category } : {}),
-    input: normalizeInput(input as Partial<LoanInput>),
-    createdAt: typeof createdAt === "string" ? createdAt : now,
-    updatedAt: typeof updatedAt === "string" ? updatedAt : now,
-  };
-};
 
 const normalizeHistoryEntry = (
   value: unknown

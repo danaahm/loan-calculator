@@ -30,6 +30,8 @@ import {
 } from "../types/settings";
 import { isValidIsoDate } from "../utils/dateIso";
 import { normaliseDueThresholds } from "../utils/dueTone";
+import { isLoanCategory } from "../utils/loanCategory";
+import { normalizeInput } from "../utils/loanMath";
 
 const STORAGE_KEY = "loan-calculator-input-v1";
 const SAVED_PROFILES_KEY = "loan-calculator-saved-profiles-v1";
@@ -275,6 +277,35 @@ export const normalizeReminder = (raw: Partial<LoanReminder>): LoanReminder | nu
   };
 };
 
+/**
+ * Reads a saved loan into today's shape, whether it comes from this device or a
+ * backup file. Older versions stored loans without the sections added since, so
+ * a screen handed one as it was stored would crash reading a missing section.
+ */
+export const normalizeProfile = (value: unknown): SavedLoanProfile | null => {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const { id, name, category, input, createdAt, updatedAt } = value as Partial<
+    Record<keyof SavedLoanProfile, unknown>
+  >;
+  if (typeof id !== "string" || id.length === 0 || typeof name !== "string") {
+    return null;
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return null;
+  }
+  const now = new Date().toISOString();
+  return {
+    id,
+    name,
+    ...(isLoanCategory(category) ? { category } : {}),
+    input: normalizeInput(input as Partial<LoanInput>),
+    createdAt: typeof createdAt === "string" ? createdAt : now,
+    updatedAt: typeof updatedAt === "string" ? updatedAt : now,
+  };
+};
+
 export const saveLoanInput = async (input: LoanInput): Promise<void> => {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(input));
 };
@@ -315,7 +346,14 @@ export const loadSavedLoanProfiles = async (): Promise<SavedLoanProfile[]> => {
     await setAsideUnreadable(SAVED_PROFILES_KEY, raw);
     return [];
   }
-  return parsed as SavedLoanProfile[];
+  const profiles = parsed
+    .map(normalizeProfile)
+    .filter((item): item is SavedLoanProfile => item !== null);
+  // As with reminders: a loan dropped here would be gone after the next save.
+  if (profiles.length < parsed.length) {
+    await setAsideUnreadable(SAVED_PROFILES_KEY, raw);
+  }
+  return profiles;
 };
 
 export const saveAppSettings = async (settings: AppSettings): Promise<void> => {
