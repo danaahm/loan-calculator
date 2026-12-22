@@ -22,6 +22,10 @@ interface DatePickerFieldProps {
   /** Catalogue key for the empty-state text. */
   placeholderKey?: string;
   minimumDate?: Date;
+  /** What the date is for, read out before it. */
+  label?: string;
+  /** Outlined in red: what stopped the form being saved. */
+  invalid?: boolean;
 }
 
 const toDate = (iso: string | null): Date => {
@@ -36,10 +40,13 @@ export const DatePickerField = ({
   onChange,
   placeholderKey = "datePicker.selectDate",
   minimumDate,
+  label,
+  invalid = false,
 }: DatePickerFieldProps) => {
   const { colors, isDark } = useTheme();
   const t = useTranslation();
   const placeholder = t(placeholderKey);
+  const shown = value ? formatDisplayDate(value) : placeholder;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(toDate(value));
   const styles = useMemo(() => createStyles(), []);
@@ -74,12 +81,12 @@ export const DatePickerField = ({
         style={[
           styles.field,
           {
-            borderColor: colors.borderStrong,
+            borderColor: invalid ? colors.errorText : colors.borderStrong,
             backgroundColor: colors.inputBg,
           },
         ]}
         accessibilityRole="button"
-        accessibilityLabel={value ? formatDisplayDate(value) : placeholder}
+        accessibilityLabel={label ? `${label}: ${shown}` : shown}
       >
         <Ionicons name="calendar-outline" size={18} color={colors.accentTextStrong} />
         <Text
@@ -87,8 +94,11 @@ export const DatePickerField = ({
             styles.fieldText,
             { color: value ? colors.text : colors.textMuted },
           ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
         >
-          {value ? formatDisplayDate(value) : placeholder}
+          {shown}
         </Text>
       </Pressable>
 
@@ -158,6 +168,7 @@ const createStyles = () =>
       paddingVertical: 12,
     },
     fieldText: {
+      flex: 1,
       fontSize: 15,
       fontWeight: "600",
     },

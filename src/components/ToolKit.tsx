@@ -98,6 +98,10 @@ interface ToolFieldProps {
   onChange: (value: string) => void;
   /** Money is grouped in thousands as it is typed; rates and years are not. */
   money?: boolean;
+  /** Words, such as a name, instead of a number. */
+  text?: boolean;
+  /** Outlined in red: what stopped the form being saved. */
+  invalid?: boolean;
   prefix?: string;
   suffix?: string;
   /** What a blank field counts as, where that is worth showing. */
@@ -109,6 +113,8 @@ export const ToolField = ({
   value,
   onChange,
   money = false,
+  text = false,
+  invalid = false,
   prefix,
   suffix,
   placeholder,
@@ -120,19 +126,23 @@ export const ToolField = ({
       <Text style={styles.fieldLabel} numberOfLines={1}>
         {label}
       </Text>
-      <View style={styles.inputWrap}>
+      <View style={[styles.inputWrap, invalid && styles.inputInvalid]}>
         {prefix ? <Text style={styles.affix}>{prefix}</Text> : null}
         <TextInput
           style={styles.input}
           value={value}
-          onChangeText={(text) =>
-            onChange(money ? formatGroupedNumberInput(text, 2) : formatPlainNumberInput(text))
-          }
-          keyboardType="decimal-pad"
+          onChangeText={(typed) => {
+            if (text) {
+              onChange(typed);
+            } else {
+              onChange(money ? formatGroupedNumberInput(typed, 2) : formatPlainNumberInput(typed));
+            }
+          }}
+          keyboardType={text ? "default" : "decimal-pad"}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           accessibilityLabel={label}
-          selectTextOnFocus
+          selectTextOnFocus={!text}
         />
         {suffix ? <Text style={styles.affix}>{suffix}</Text> : null}
       </View>
@@ -321,6 +331,9 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.borderStrong,
       backgroundColor: colors.inputBg,
+    },
+    inputInvalid: {
+      borderColor: colors.errorText,
     },
     input: {
       flex: 1,

@@ -1672,9 +1672,19 @@ function AppContent() {
         {screen === "reminder-edit" && editingReminder ? (
           <SwipeBackView onBack={() => setScreen(editorBackRef.current)}>
             <ReminderEditorScreen
+              key={editingReminder.id}
               isNew={!reminders.some((item) => item.id === editingReminder.id)}
               initialReminder={editingReminder}
-              savedProfiles={savedProfiles}
+              // A loan that already has another reminder is not offered: Home
+              // would count its repayments twice.
+              savedProfiles={savedProfiles.filter(
+                (profile) =>
+                  profile.id === editingReminder.linkedProfileId ||
+                  !reminderForProfile(
+                    reminders.filter((item) => item.id !== editingReminder.id),
+                    profile.id
+                  )
+              )}
               notificationsSupported={reminderNotificationsSupported}
               onBack={() => setScreen(editorBackRef.current)}
               onSave={(reminder) => {
